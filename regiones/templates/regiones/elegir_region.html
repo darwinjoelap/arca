@@ -1,0 +1,1 @@
+<label>Región<select name="region" {% if not opcional %}required{% endif %}><option value="">{% if opcional %}Sin región{% else %}Seleccione{% endif %}</option>{% for r in regiones %}{% if r.activa %}<option value="{{ r.pk }}">{{ r.nombre }}</option>{% endif %}{% endfor %}</select></label>

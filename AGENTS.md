@@ -2,7 +2,7 @@
 
 ## Arquitectura y decisiones
 
-Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-65 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
+Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-70 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
 
 Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve identidad, permisos y bitácora. organizaciones administra membresías, ejercicios y plataforma. finanzas concentra el libro y los traslados. presupuestos, reportes, inventario y personal mantienen sus propias reglas. cambio administra tasas y sync recibe movimientos con o sin conexión. Mantener las reglas en servicios compartidos por las distintas vías de entrada.
 
@@ -34,7 +34,9 @@ Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve ident
 
 ARCA es el producto y arcadeo.app es el dominio. Mantener una sola proyección Reporte para pantalla y descargas. Comprobar permisos por sección y formato, vigencias históricas, importes congelados, cobertura presupuestaria por caja y conciliación con subconjuntos. Aplicar A-59 a A-65. Región es un ámbito administrativo sin límites geográficos rígidos. Venezuela usa USD, VES y BCV. Para inactivas admitir consulta histórica autorizada en Análisis, sin operaciones ni saldos actuales. Separar la futura administración de casas del observador y de los bloqueos de plataforma.
 
-Usar finanzas/transferencias.py para órdenes institucionales en igual moneda. Solo el destino confirma su cuenta. El rechazo no devuelve fondos. Conservar los eventos, conciliar tránsito al corte y probar concurrencia, ejercicios cerrados y subconjuntos. No reutilizar el flujo para cuentas personales. La eliminación definitiva y el traslado de miembros requieren los controles de A-64 y A-65 y siguen pendientes.
+Usar finanzas/transferencias.py para órdenes institucionales en igual moneda. Solo el destino confirma su cuenta. El rechazo no devuelve fondos. Conservar los eventos, conciliar tránsito al corte y probar concurrencia, ejercicios cerrados y subconjuntos. No reutilizar el flujo para cuentas personales. En administración aplicar A-66 a A-70. Solo plataforma o responsable activo de su región gestionan casas. No aceptar roles, estado superior ni región efectiva del cliente regional. Usar esta_vigente y q_vigente. Mantener la pausa regional independiente de plataforma y vencimiento. Bloquear pausa voluntaria con tránsito y conservar sesiones revocadas al reactivar.
+
+Antes de considerar una baja, revisar regiones/conservacion.py, las nuevas relaciones y el procedimiento de respaldo de PLAN_LANZAMIENTO. Nunca probar con datos reales. Bloquear ante incertidumbre, dependencia externa, un año de actividad o ejercicio anual cerrado. No confundir la referencia declarada con una copia comprobada. Traslado de miembros y cuentas personales de A-65 pendiente.
 
 ## Validación local
 

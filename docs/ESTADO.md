@@ -2,6 +2,14 @@
 
 Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la siguiente.
 
+## Día 5 · Administración general y regional · 18 de diciembre de 2026
+
+- Recuperación local del día 4 en 6bddaae. Referencia de 298 pruebas repetida. Suite final en PostgreSQL 18 temporal con 317 pruebas aprobadas en 39,767 s. Se corrigieron un bloqueo FOR UPDATE sobre relación opcional, el orden de autorización de un alta privilegiada y las fechas de dos ejercicios de prueba.
+- Nuevas migraciones core.0013_usuario_version_sesion, organizaciones.0006_organizacion_suspendida_region y regiones.0003_intentos. Aplicadas desde cero, sin migraciones pendientes. pip check y check correctos. Persisten security.W005, security.W021, un chequeo silenciado en configuración, aviso de staticfiles ausente y BCV sin red durante prueba. Normalización CRLF a LF en Windows.
+- Consola general en /regional/administracion/0/ del host admin y regional en /regional/administracion/<id>/ del host central. Enlaces a administración de regiones, accesos y suscripciones. Altas, cambio de director, pausa regional, histórico administrativo de la consola y revisión de baja. Solo bajas ficticias dentro de las pruebas. Sin operaciones de infraestructura.
+- [Capturas del día 5](capturas-dia5/). Chrome local sobre servidor de pruebas en loopback con host simulado, sesiones de prueba y datos ficticios. En 1440 × 1050, 820 × 1180 y 390 × 844 se abrió el alta, se filtró por Arenales y se entró en la ficha desde ambos perfiles. Se abrió la revisión regional sin enviarla. Sin desbordamiento horizontal detectado. No valida DNS, certificados ni cookies de producción.
+- Pendientes MFA, verificación automática del respaldo, traslados de miembros y cuentas personales, monitorización, validación en infraestructura y comprobación de restricciones de red. El acceso a la consola no habilita acciones en el observador.
+
 ## Cierre del día 4 · ARCA · 18 de diciembre de 2026
 
 - Referencia repetida de 284 pruebas. Suite final de 298 pruebas aprobadas en 34,557 s sobre PostgreSQL 18 temporal. Incluye dos confirmaciones concurrentes con conexiones independientes, una sola acreditación, USD y VES, ejercicios cerrados, devolución, reversión, cortes mensuales, selección parcial, permisos, históricos y comparación libre.

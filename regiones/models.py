@@ -113,3 +113,9 @@ class AccesoTecnico(models.Model):
     actor_id = models.PositiveBigIntegerField()
     casa_id = models.PositiveBigIntegerField(null=True)
     accion = models.CharField(max_length=80)
+
+
+class Intentos(models.Model):
+    clave = models.CharField(max_length=64, primary_key=True)
+    ventana = models.PositiveBigIntegerField(db_index=True)
+    total = models.PositiveIntegerField(default=0)

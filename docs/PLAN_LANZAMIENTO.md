@@ -30,19 +30,28 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 - [x] Verificar moneda, selección duplicada y exportación PDF y Excel del consolidado.
 - [ ] Ampliar pruebas de traslados locales, fondos y gráficos de tendencias.
 
-### Administración y continuidad del historial
+## Día 5 — Administración y dominios
 
-- [x] Día 4. Transferencias en la misma moneda, tránsito, reversión completa, históricos autorizados, alertas, comparación libre y gráfico mensual. Repetir validación visual interactiva antes de publicar.
-- [ ] Día 5. Separar administración del observador. Capacidades sensibles exclusivas del responsable en su región, sin delegación implícita. Crear casa con datos básicos, estado, región resuelta en servidor, validación de slug único y reservado, director único y acceso inicial con cambio obligatorio. Reutilizar crear_organizacion y verificar configuración inicial. Ejemplo de host futuro arenales.arcadeo.app, sin alta DNS individual tras validar comodín y TLS.
-- [ ] Día 5. Edición de datos, asignación y recuperación de acceso del director, suspensión y reactivación regional. Distinguir bloqueo regional, restricción impuesta por plataforma y vencimiento. Probar dos regiones, tareas simultáneas y revocación.
-- [ ] Día 5. Diseñar eliminación para plataforma y responsable de la región. Mostrar resumen de registros e impacto en reportes, transferencias pendientes y liquidadas, miembros, cuentas personales y relaciones externas. Bloquear ante dependencias sin resolución aprobada. Verificar copia y ensayo de restauración antes de confirmar por nombre o frase. Registrar actor, fecha, identificador y resultado en registro privado sin secretos. Sin borrado de registros reales.
-- [ ] Fase posterior acordada. Traslado de miembro dentro de la región según A-65, con fecha, conciliación y revocación del acceso previo. Diseñar cierre y nueva cuenta personal o traslado de fondos con historial, saldo final, destino, idempotencia y reglas distintas del flujo institucional.
-- [ ] Validar grandes volúmenes, paginar bandeja y detalle, y definir gestión de incidencias si una cuenta o casa queda suspendida en tránsito. Probar cambio regional con operaciones vinculadas antes de permitir reasignaciones.
+- [x] Consolas general y regional, altas, asignación inicial de región, relevo y credenciales, pausa regional separada, revisión de conservación y baja controlada sobre datos de prueba.
+- [x] Validar dos regiones y tres tamaños en Chrome local. Límites de autenticación central, reautenticación en consola y revocación al suspender.
+- [ ] Verificar TOTP y recuperación de A-70, revisar rutas antiguas de administración, intentos detrás del proxy y sesiones ante vencimiento natural. No habilitar bajas reales hasta probar la recuperación.
+- [ ] Mantener A-65 para jornada posterior. Traslado con identidad explícita, fecha efectiva, revocación del acceso anterior, nuevo perfil y credenciales propias, historial de cuotas, asignaciones y anticipos en origen. Definir cierre documentado y cuenta a cero o débito y crédito personales vinculados. Requerir decisión ante saldo negativo, obligaciones, anticipos o moneda distinta. No generar transferencia institucional automática.
 
-## Día 5 — Consola administrativa y configuración de dominios
+### Procedimiento previo obligatorio para una baja real
 
-- [ ] Validar mapa de asignaciones, altas, transferencia segura, renovaciones y credenciales.
-- [ ] Probar wildcard, HTTPS y cookies por host con autorización previa. Revisar MFA y límites de intentos.
+1. Interrumpir escrituras de la casa, revisar pendientes sin conexión, dependencias y A-68. Si hay duda, detener la baja.
+2. Solicitar a plataforma un respaldo consistente cifrado de PostgreSQL compartido con acceso restringido, fecha, referencia e integridad verificadas. No descargarlo al repositorio ni compartirlo con la región.
+3. Restaurar en un entorno aislado autorizado, verificar integridad, conteos y posibilidad de recuperación selectiva sin sobrescribir otras casas. Registrar evidencia privada y referencia. Ante fallo o falta de evidencia, bloquear operativamente la baja.
+4. Repetir inventario, reautenticación y confirmación explícita. Conservar evidencia y comprobar reporte y registro técnico posterior. La aplicación solo recoge la declaración y la huella de referencia. Automatizar la comprobación de copia en día 6.
+
+### Activación futura de dominios · requiere autorización
+
+1. Conservar el dominio anterior y la configuración de reversión. Validar titularidad, límites del plan, puerto web, DNS vigentes y colisiones de slug. Seguir [DESPLIEGUE](DESPLIEGUE.md).
+2. En Railway abrir el servicio web, Settings → Networking → Public Networking → Custom Domain. Registrar arcadeo.app, admin.arcadeo.app y *.arcadeo.app para el puerto web. Copiar destinos y verificaciones de la pantalla de cada dominio. No asignarlos al cron.
+3. En Cloudflare DNS → Records introducir CNAME de @, admin y * con sus respectivos destinos y los TXT de propiedad indicados. Para wildcard agregar también el CNAME de _acme-challenge con proxy desactivado. Evitar colisiones con validaciones existentes. Activar Universal SSL y comprobar emisión y renovación en Railway. Empezar con DNS only. Si se usa proxy después, comprobar Full (strict), cabeceras y redirecciones. Ver [Railway](https://docs.railway.com/networking/domains/working-with-domains) y [Cloudflare](https://developers.cloudflare.com/dns/manage-dns-records/reference/wildcard-dns-records/).
+4. Tras DNS y TLS, agregar .arcadeo.app a ALLOWED_HOSTS conservando el host anterior. Mantener cookies de sesión y CSRF solo por host y seguras. Usar formularios del mismo origen. Evitar *.arcadeo.app en CSRF_TRUSTED_ORIGINS y no otorgar confianza cruzada innecesaria. Mantener SECURE_PROXY_SSL_HEADER y redirección HTTPS de producción.
+5. Probar certificados de raíz, admin y dos casas, rechazos de host ajeno y subniveles, /salud/, sesión, CSRF, manifiesto /manifest/<slug>.webmanifest y PWA por origen. Verificar que el comodín admite nuevas casas sin DNS individual. Antes de redirigir o cambiar slug, sincronizar pendientes en el origen anterior y verificar la cola por usuario y organización. Reinstalar PWA en destino. No trasladar cookies, credenciales ni tokens por URL.
+6. Si falla, conservar la ruta anterior, revertir DNS y variables conforme a la copia de configuración previa y comprobar ambos servicios y PostgreSQL. No forzar HSTS de subdominios ni precarga sin validar el conjunto.
 
 ## Día 6 — Monitorización, PWA, respaldos y recuperación
 

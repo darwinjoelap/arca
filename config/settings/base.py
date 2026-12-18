@@ -69,6 +69,7 @@ MIDDLEWARE = [
     # Después de la autenticación: resuelve request.organizacion y
     # request.membresia, y obliga a cambiar la clave temporal.
     "regiones.middleware.DominioMiddleware",
+    "regiones.seguridad.LimitarAcceso",
     "core.middleware.OrganizacionActivaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

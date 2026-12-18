@@ -1,0 +1,5 @@
+{% extends "regiones/base.html" %}
+{% block principal %}<section class="card p-4 mx-auto" style="max-width:580px"><h1>Acceso inicial</h1>
+<p>Comunique la clave por un canal seguro. Solo se muestra en esta respuesta y debe cambiarse al entrar.</p>
+<p>Acceso · <a href="{{ enlace }}">{{ enlace }}</a></p><p>Usuario · {{ usuario }}</p><p>Clave temporal · <code>{{ clave }}</code></p>
+<a href="{{ volver }}">Volver a administración</a></section>{% endblock %}

@@ -76,5 +76,5 @@ class OrganizacionAdmin(admin.ModelAdmin):
             messages.info(request, f"{obj.nombre}: visibilidad de cuentas personales {estado.lower()}. Quedó en la bitácora.")
 
     def has_delete_permission(self, request, obj=None):
-        # Una organización no se borra: se desactiva. Así no se pierde su historia.
+        # La baja definitiva solo pasa por la consola con control de conservación.
         return False

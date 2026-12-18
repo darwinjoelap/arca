@@ -16,6 +16,7 @@
 <header class="barra"><div class="ancho flex">
 <a class="marca flex" href="/regional/"><img src="{% static 'img/isotipo-claro.png' %}" alt="" width="35" height="35"> ARCA</a>
 <nav class="flex" aria-label="Principal">
+{% if user.is_superuser %}<a href="/regional/administracion/0/">Administración</a>{% elif region and "delegar" in caps %}<a href="/regional/administracion/{{ region.pk }}/">Administración</a>{% endif %}
 <a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}" {% if not recurso and not casa %}aria-current="page"{% endif %}><i class="bi bi-grid"></i> Panel</a>
 {% if "observar" in caps %}<a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}#directorio"><i class="bi bi-buildings"></i> Casas</a>{% endif %}
 {% if region and "observar" in caps and "estadisticas" in caps and "comparar" in caps and "reportes" in caps and "finanzas" in caps %}<a href="/regional/analisis/?region={{ region.pk }}" {% if recurso == "analisis" %}aria-current="page"{% endif %}>Análisis</a>{% endif %}

@@ -8,7 +8,7 @@ recorre esos modelos, así que heredar de aquí es lo que los mete en la prueba.
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -73,6 +73,7 @@ class Organizacion(models.Model):
     activa = models.BooleanField(
         default=True, help_text="Apagada, nadie de la organización puede entrar.",
     )
+    suspendida_region = models.BooleanField(default=False)
     # --- Suscripción: lo maneja solo el superadmin, desde /plataforma/ ---
     plan = models.CharField(max_length=10, choices=Plan.choices, default=Plan.PRUEBA)
     activa_hasta = models.DateField(
@@ -93,11 +94,20 @@ class Organizacion(models.Model):
     def __str__(self):
         return self.nombre
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        previa = None
+        if self.pk and not self._state.adding:
+            previa = Organizacion.objects.select_for_update().get(pk=self.pk)
+        super().save(*args, **kwargs)
+        if previa and previa.esta_vigente and not self.esta_vigente:
+            self.usuarios_propios.update(version_sesion=models.F("version_sesion")+1)
+
     @staticmethod
     def q_vigente(prefijo=""):
         """Filtro de organizaciones que dejan entrar hoy: no suspendidas ni vencidas.
         `prefijo` para usarlo desde otro modelo: q_vigente("organizacion__")."""
-        return Q(**{f"{prefijo}activa": True}) & (
+        return Q(**{f"{prefijo}activa": True, f"{prefijo}suspendida_region": False}) & (
             Q(**{f"{prefijo}activa_hasta__isnull": True}) | Q(**{f"{prefijo}activa_hasta__gte": timezone.localdate()})
         )
 
@@ -113,11 +123,11 @@ class Organizacion(models.Model):
 
     @property
     def esta_vigente(self):
-        return self.activa and not self.vencida
+        return self.activa and not self.suspendida_region and not self.vencida
 
     @property
     def estado_texto(self):
-        return "Suspendida" if not self.activa else "Vencida" if self.vencida else "Activa"
+        return "Suspendida" if not self.activa else "Vencida" if self.vencida else "Pausa regional" if self.suspendida_region else "Activa"
 
     def usuarios_con_acceso(self):
         """Membresías activas que pueden entrar: es lo que cuenta para el límite del plan."""

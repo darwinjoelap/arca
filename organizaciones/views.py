@@ -78,7 +78,7 @@ def organizacion_editar(request):
     organizacion = request.organizacion
     form = OrganizacionForm(request.POST or None, instance=organizacion)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        form.save(commit=False).save(update_fields=OrganizacionForm.Meta.fields)
         registrar(
             request, Accion.EDITAR_ORGANIZACION, modelo="Organizacion", objeto_id=organizacion.pk,
             descripcion="Campos: " + ", ".join(form.changed_data) if form.changed_data else "Sin cambios",

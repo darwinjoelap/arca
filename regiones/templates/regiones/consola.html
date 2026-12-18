@@ -1,0 +1,76 @@
+{% extends "regiones/base.html" %}
+{% block principal %}
+<style>
+.consola .card{border:1px solid var(--linea);border-radius:16px;padding:1.25rem;overflow-wrap:anywhere}
+.consola .dato{font:700 1.85rem Manrope,sans-serif}
+.consola label{display:block;font-weight:600}
+.consola input:not([type=checkbox]),.consola select,.consola textarea{display:block;width:100%;padding:.55rem .7rem;border:1px solid #cec6b8;border-radius:8px;background:white;margin:5px 0 12px}
+.consola .btn-dark,.consola .btn-danger{color:white}
+.consola summary{font:700 1rem Manrope,sans-serif}
+.consola .fila{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding:1rem 0;border-bottom:1px solid var(--linea);flex-wrap:wrap}
+.consola .fila:last-child{border:0}
+.consola .estado{color:#275743;background:#edf5ee;border-radius:1rem;padding:.28rem .75rem}
+.consola .pausa{color:#80371f;background:#fcf0e8}
+</style>
+<div class="consola">
+<div class="flex justify-content-between mb-4"><div>
+<div class="text-uppercase small fw-bold mb-2" style="color:var(--oro)">{% if region %}Administración regional · {{ region.nombre }}{% else %}Administración general{% endif %}</div>
+<h1>{{ casa.nombre|default:"Administración de casas" }}</h1></div>
+{% if casa %}<a href="{{ base }}">← Volver al directorio</a>{% else %}<button class="btn btn-dark" onclick="document.getElementById('alta').open=true;document.getElementById('alta').scrollIntoView()">+ Crear casa</button>{% endif %}</div>
+{% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+{% if not casa %}
+<div class="row g-3 mb-4">
+<div class="col-6 col-lg"><div class="card">Casas<div class="dato">{{ total }}</div></div></div>
+<div class="col-6 col-lg"><div class="card">Activas<div class="dato">{{ activas }}</div></div></div>
+<div class="col-6 col-lg"><div class="card">Inactivas<div class="dato">{{ inactivas }}</div></div></div>
+<div class="col-6 col-lg"><div class="card">Usuarios activos<div class="dato">{{ usuarios }}</div></div></div>
+<div class="col-6 col-lg"><div class="card">Vencen en 7 días<div class="dato">{{ vencen }}</div></div></div>
+</div>
+{% if user.is_superuser %}
+<div class="card mb-3"><div class="flex justify-content-between"><h2>Regiones · {{ regiones|length }}</h2><div class="flex"><a href="/admin/regiones/region/">Gestionar regiones</a><a href="/admin/core/usuario/">Accesos de plataforma</a><a href="/plataforma/">Suscripciones</a></div></div>
+<div class="flex my-2">{% for r in regiones %}<span>{{ r.nombre }} · {{ r.total }} casas {% if not r.activa %}(inactiva){% endif %}</span>{% empty %}Sin regiones{% endfor %}</div>
+<details><summary>Crear responsable regional</summary><form method="post" class="mt-3">{% csrf_token %}{% include "regiones/elegir_region.html" %}
+<label>Usuario nuevo<input name="usuario" required autocomplete="off"></label>
+{% include "regiones/reautenticar.html" %}<button class="btn btn-dark" name="accion" value="responsable">Crear acceso</button></form></details>
+<details class="mt-3"><summary>Monitorización y respaldos</summary><p class="mt-2">Pendientes de configuración. La ruta <a href="/salud/">Salud del proceso</a> solo comprueba el proceso web.</p></details></div>{% endif %}
+<details id="alta" class="card mb-3" {% if error %}open{% endif %}><summary>Alta de casa</summary>
+<form method="post" class="mt-3">{% csrf_token %}
+{% if user.is_superuser %}{% include "regiones/elegir_region.html" with opcional=True %}{% else %}<p>Región · {{ region.nombre }}</p>{% endif %}
+<div class="row">{% for campo in ficha %}<div class="col-md-6">{{ campo.as_field_group }}</div>{% endfor %}{% for campo in identidad %}<div class="col-md-6">{{ campo.as_field_group }}</div>{% endfor %}</div>
+<label class="mb-3"><input type="checkbox" name="pausa" value="si"> Iniciar con pausa regional</label>
+<button class="btn btn-dark" name="accion" value="crear">Crear casa y director</button></form></details>
+<div class="card"><div class="flex justify-content-between"><h2>Directorio administrativo</h2>
+<form class="flex" method="get"><label><input aria-label="Buscar casa" name="q" placeholder="Nombre o subdominio" value="{{ q }}"></label><button class="btn btn-outline-dark">Buscar</button></form></div>
+{% for c in casas %}<div class="fila"><div class="me-auto"><a class="fw-bold fs-6" href="{{ base }}{{ c.pk }}/">{{ c.nombre }}</a><div class="text-secondary">{{ c.slug }}.arcadeo.app · {{ c.region.nombre|default:"Sin región" }}</div></div>
+{% if c.activa_hasta %}<span>Vence {{ c.activa_hasta|date:"d/m/Y" }}</span>{% endif %}
+<span class="estado {% if not c.esta_vigente %}pausa{% endif %}">{{ c.estado_texto }}</span>
+<a href="{{ base }}{{ c.pk }}/">Administrar →</a></div>{% empty %}<p>Sin casas para esta selección.</p>{% endfor %}</div>
+{% else %}
+<div class="flex mb-3"><span class="estado {% if not casa.esta_vigente %}pausa{% endif %}">{{ casa.estado_texto }}</span><span>{{ casa.slug }}.arcadeo.app</span>
+{% if casa.esta_vigente or user.is_superuser %}<a href="/regional/casas/{{ casa.pk }}/resumen/">Observar casa</a>{% endif %}
+{% if user.is_superuser %}<a href="{% url 'plataforma:editar' casa.pk %}">Suscripción y restricciones</a>{% endif %}</div>
+{% if transito %}<div class="alert alert-warning">Fondos en tránsito. La pausa voluntaria está bloqueada. Si hay una suspensión superior, solicite a plataforma la regularización segura antes de confirmar recepción o devolución.</div>{% endif %}
+<div class="row g-3">
+<div class="col-lg-6"><section class="card mb-3"><h2>Acceso operativo</h2>
+<p>Plataforma · {{ casa.activa|yesno:"Habilitada,Restringida" }}<br>Suscripción · {% if casa.vencida %}Vencida{% else %}Vigente{% endif %}<br>Pausa regional · {{ casa.suspendida_region|yesno:"Sí,No" }}</p>
+<form method="post">{% csrf_token %}{% if casa.suspendida_region %}<button class="btn btn-dark" name="accion" value="reanudar">Levantar pausa regional</button>{% else %}<button class="btn btn-outline-dark" name="accion" value="pausar" {% if transito %}disabled{% endif %}>Desactivar regionalmente</button>{% endif %}</form>
+{% if user.is_superuser and not casa.region_id %}<form method="post" class="mt-3">{% csrf_token %}{% include "regiones/elegir_region.html" %}{% include "regiones/reautenticar.html" %}<button name="accion" value="asignar" class="btn btn-dark">Asignar región</button></form>{% endif %}</section>
+<details class="card mb-3"><summary>Datos administrativos</summary><form method="post">{% csrf_token %}{{ ficha.as_div }}<p>Antes de cambiar el subdominio, sincronice las operaciones pendientes en el origen anterior.</p><button class="btn btn-dark" name="accion" value="editar">Guardar cambios</button></form></details></div>
+<div class="col-lg-6"><section class="card mb-3"><h2>Dirección</h2><p>{{ director.nombre|default:"Sin director" }} · {{ director.user.username }}</p>
+{% if director %}<details class="mb-3"><summary>Restablecer acceso</summary><form method="post">{% csrf_token %}{% include "regiones/reautenticar.html" %}<button class="btn btn-dark" name="accion" value="restablecer">Emitir clave temporal</button></form></details>{% endif %}
+<details><summary>Asignar nuevo director</summary><form method="post">{% csrf_token %}<p class="mt-3">Se creará una identidad nueva y se revocará el acceso anterior conservando su historial.</p>{{ identidad.as_div }}{% include "regiones/reautenticar.html" %}<button class="btn btn-dark" name="accion" value="relevo">Confirmar relevo</button></form></details></section>
+<details class="card mb-3"><summary>Historial administrativo</summary>{% for h in historial %}<div class="fila">{{ h.fecha|date:"d/m/Y H:i" }} · {{ h.accion }}</div>{% empty %}<p>Sin eventos en esta consola.</p>{% endfor %}</details></div></div>
+<section class="card border-danger" id="baja"><h2 class="text-danger">Eliminación definitiva</h2>
+{% if resumen %}<p>{{ casa.nombre }} · {{ casa.region.nombre|default:"Sin región" }} · Primera actividad {{ inicio|date:"d/m/Y"|default:"sin fecha registrada" }}</p>
+<div class="row">{% for nombre,n in resumen %}<div class="col-sm-6 col-lg-4 mb-1">{{ nombre|capfirst }} · <strong>{{ n }}</strong></div>{% endfor %}</div>
+<p class="alert alert-danger mt-3">Esta acción es irreversible desde la aplicación. Se eliminará la información de la casa y dejará de aparecer en los reportes.</p>
+{% for m in motivos %}<p>{{ m }}</p>{% empty %}
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision }}">
+<label>Referencia del respaldo recuperable verificado<input name="respaldo" required></label>
+<label>Escriba el nombre exacto de la casa<input name="nombre" required autocomplete="off"></label>
+{% include "regiones/reautenticar.html" %}
+<label><input type="checkbox" name="acepto" value="si" required> Confirmo el respaldo y acepto la pérdida irreversible de estos datos.</label>
+<button class="btn btn-danger mt-3" name="accion" value="eliminar">Eliminar definitivamente</button></form>{% endfor %}
+{% else %}<a href="?baja=1#baja">Revisar datos y condiciones de conservación</a>{% endif %}</section>
+{% endif %}</div>
+{% endblock %}

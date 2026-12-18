@@ -93,7 +93,8 @@ def editar(request, pk):
     antes = {c: getattr(organizacion, c) for c in [*SUSCRIPCION, "director_ve_cuentas_personales"]}
     form = EditarOrganizacionForm(request.POST or None, instance=organizacion)
     if request.method == "POST" and form.is_valid():
-        organizacion = form.save()
+        organizacion = form.save(commit=False)
+        organizacion.save(update_fields=EditarOrganizacionForm.Meta.fields)
         cambios = [f"{c}: {antes[c]} → {getattr(organizacion, c)}" for c in SUSCRIPCION if antes[c] != getattr(organizacion, c)]
         if cambios:
             registrar(request, Accion.EDITAR_SUSCRIPCION, modelo="Organizacion", objeto_id=organizacion.pk,

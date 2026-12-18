@@ -62,6 +62,16 @@ class Usuario(AbstractUser):
         "se apaga cuando la cambia. Mientras esté encendido no puede usar el sistema.",
     )
 
+    version_sesion = models.PositiveIntegerField(default=0, editable=False)
+
+    def _get_session_auth_hash(self, secret=None):
+        from django.utils.crypto import salted_hmac
+        original = super()._get_session_auth_hash(secret)
+        if not self.version_sesion:
+            return original
+        return salted_hmac("arca.sesion", f"{original}:{self.version_sesion}", secret=secret,
+                           algorithm="sha256").hexdigest()
+
     objects = UsuarioManager()
 
     class Meta:
