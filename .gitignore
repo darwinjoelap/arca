@@ -9,6 +9,12 @@ __pycache__/
 # Base de datos local y respaldos
 *.sqlite3
 *.dump
+*.dump.gpg
+*artifact-*.zip
+ARCA-Revision/
+*.pgpass
+*.pem
+*.key
 *.sql
 respaldos/
 

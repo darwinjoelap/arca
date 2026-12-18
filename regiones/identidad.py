@@ -3,20 +3,26 @@ from collections import Counter, defaultdict
 from uuid import uuid4
 
 from django import forms
+from django.conf import settings
+from django.core import signing
+from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 
+from core.models import Usuario
 from finanzas.models import Movimiento
 from organizaciones.models import Membresia, NOMBRES_PERMISOS, Organizacion, PERMISOS, TipoMiembro
 from .administracion import auditar, responsable
 from .catalogo import publicar
-from .models import AccesoRegional, Cargo, Region, TipoCompartido, TrasladoMiembro
+from .mfa import confirmado
+from .models import AccesoRegional, AccesoTecnico, Cargo, Factor, Region, TipoCompartido, TrasladoMiembro
 from .services import permisos
 
 
@@ -48,7 +54,8 @@ class Opcion(forms.ModelChoiceField):
 
 class Vinculo(forms.Form):
     cuenta = Opcion(queryset=AccesoRegional.objects.none())
-    miembro = Opcion(queryset=Membresia.objects.none())
+    miembro = Opcion(queryset=Membresia.objects.none(), label="Número de membresía en el directorio",
+                     widget=forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 9223372036854775807}))
     confirmar = forms.BooleanField(label="Verifiqué que ambos accesos pertenecen a la misma persona.")
 
     def __init__(self, region, *args):
@@ -56,8 +63,7 @@ class Vinculo(forms.Form):
         self.fields["cuenta"].queryset = AccesoRegional.objects.filter(
             region=region, activo=True, usuario__is_active=True, residencia=None).select_related("usuario")
         self.fields["miembro"].queryset = candidatos(region)
-        for campo in ("cuenta", "miembro"):
-            self.fields[campo].widget.attrs["class"] = "form-select"
+        self.fields["cuenta"].widget.attrs["class"] = "form-select"
 
 
 def candidatos(region):
@@ -107,6 +113,66 @@ def guardar(actor, region, accion, datos):
         auditar(actor, cuenta.residencia.organizacion, f"Residencia regional {cuenta.pk}")
 
 
+class Correccion(forms.Form):
+    revision = forms.CharField(widget=forms.HiddenInput, max_length=512)
+    miembro = Opcion(queryset=Membresia.objects.none(), label="Número de la membresía correcta",
+                     widget=forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 9223372036854775807}))
+    usuario = forms.CharField(label="Usuario local de la nueva ficha", max_length=150)
+    casa = forms.CharField(label="Subdominio de la casa (sin .arcadeo.app)", max_length=60)
+    motivo = forms.ChoiceField(choices=[("", "Seleccione el motivo"), ("identidad", "Identidad incorrecta"),
+                                        ("casa", "Casa incorrecta"), ("ficha", "Membresía incorrecta")])
+    confirmar = forms.BooleanField(label="Comprobé la identidad y ambas fichas. Se conserva todo el historial.")
+    clave_actual = forms.CharField(strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+                                   label="Contraseña actual del responsable", max_length=256)
+
+    def __init__(self, region, actor, cuenta, datos):
+        super().__init__(datos)
+        self.fields["miembro"].queryset = candidatos(region)
+        self.fields["revision"].initial = firmar(actor, region, cuenta)
+
+
+def firmar(actor, region, cuenta):
+    return signing.dumps([actor.pk, actor.version_sesion, region.pk, cuenta.pk, cuenta.residencia_id],
+                         salt="arca.residencia")
+
+
+@transaction.atomic
+@sensitive_variables()
+def corregir(request, region, cuenta_id, datos):
+    actor = Usuario.objects.select_for_update().get(pk=request.user.pk)
+    if (actor.is_superuser or actor.password != request.user.password or
+            actor.version_sesion != request.user.version_sesion or "delegar" not in permisos(actor, region.pk)):
+        raise PermissionDenied
+    region = get_object_or_404(Region.objects.select_for_update(), pk=region.pk, activa=True)
+    responsable(actor, region)
+    if (settings.MFA_OBLIGATORIO or Factor.objects.filter(usuario=actor).exists()) and not confirmado(request):
+        raise PermissionDenied
+    if not actor.check_password(datos["clave_actual"]):
+        raise ValidationError("Reautenticación incorrecta.")
+    request.clave_correcta = True
+    cuenta = get_object_or_404(AccesoRegional.objects.select_for_update(), region=region, activo=True,
+                               pk=cuenta_id, residencia__isnull=False)
+    try:
+        sello = signing.loads(datos["revision"], salt="arca.residencia", max_age=600)
+    except signing.BadSignature:
+        sello = None
+    if sello != [actor.pk, actor.version_sesion, region.pk, cuenta.pk, cuenta.residencia_id]:
+        raise ValidationError("La revisión cambió o caducó. Consulte de nuevo la residencia.")
+    previa = get_object_or_404(Membresia.objects.select_for_update(of=("self",)),
+                               organizacion__region=region, pk=cuenta.residencia_id)
+    nueva = get_object_or_404(candidatos(region).select_for_update(of=("self",)), pk=datos["miembro"].pk)
+    if (nueva.user.username != datos["usuario"] or nueva.organizacion.slug != datos["casa"]
+            or not datos.get("confirmar") or datos["motivo"] not in ("identidad", "casa", "ficha")):
+        raise ValidationError("No coinciden la nueva ficha, el usuario y la casa.")
+    cuenta.residencia = nueva
+    cuenta.clean()
+    cuenta.save(update_fields=["residencia"])
+    # El vínculo no otorga permisos. Registrar ambos extremos sin nombres ni importes.
+    for m, sentido in ((previa, "origen"), (nueva, "destino")):
+        AccesoTecnico.objects.create(actor_id=actor.pk, casa_id=m.organizacion_id,
+            accion=f"Residencia {cuenta.pk} · {sentido} {m.pk} · {datos['motivo']}")
+
+
 class Filtros(forms.Form):
     casa = forms.ModelChoiceField(queryset=Organizacion.objects.none(), required=False, empty_label="Todas las casas")
     tipo = forms.ModelChoiceField(queryset=TipoCompartido.objects.none(), required=False, empty_label="Todos los tipos")
@@ -148,43 +214,61 @@ def informe(region, filtros, caps):
     if d["buscar"]:
         base = base.filter(Q(nombre_visible__icontains=d["buscar"]) | Q(user__username__icontains=d["buscar"])
                            | Q(user__first_name__icontains=d["buscar"]))
-    director = TipoCompartido.objects.get(region=region, codigo="director")
-    historial = defaultdict(list)
-    for evento in Cargo.objects.filter(miembro__in=base).select_related("tipo", "miembro").order_by("desde", "pk"):
-        historial[evento.miembro_id].append(evento)
+    tipos = {t.pk: t for t in TipoCompartido.objects.filter(region=region)}
+    director = next(t for t in tipos.values() if t.codigo == "director")
+    # El tipo de la ficha y el del ingreso pueden corresponder a épocas distintas.
+    fichas = base
+    if d["tipo"]:
+        fichas = base.filter(es_dueno=True) if d["tipo"] == director else base.filter(
+            es_dueno=False, tipo__compartido=d["tipo"])
+    resumen = fichas.filter(activa=True).order_by().values(
+        "organizacion_id", "organizacion__nombre", "es_dueno", "tipo__compartido_id"
+    ).annotate(n=Count("pk")).order_by("organizacion__nombre", "organizacion_id", "-es_dueno", "tipo__compartido_id")
+    distribucion = Counter()
+    residentes = activos = 0
+    for grupo in resumen:
+        tipo = director if grupo["es_dueno"] else tipos.get(grupo["tipo__compartido_id"])
+        n = grupo["n"]
+        activos += n
+        if tipo and tipo.residente:
+            residentes += n
+        casa = f'{grupo["organizacion__nombre"]} · #{grupo["organizacion_id"]}'
+        distribucion[(casa, tipo)] += n
+
+    pagina = Paginator(fichas.select_related("organizacion", "tipo__compartido", "user").order_by(
+        "organizacion__nombre", "organizacion_id", "-es_dueno", "nombre_visible", "pk"), 30
+    ).get_page(filtros.data.get("pagina"))
+    seleccion = [m.pk for m in pagina]
     totales, individual = Counter(), Counter()
     financiero = {"finanzas", "movimientos"} <= caps
+    eventos = Q(miembro_id__in=seleccion)
     if financiero:
         ingresos = Movimiento.objects.filter(miembro__in=base, organizacion_id=F("miembro__organizacion_id"),
-            tipo="ingreso", estado="confirmado").order_by().values(
-                "miembro_id", "organizacion__nombre", "organizacion_id", "fecha").annotate(usd=Sum("monto_usd"))
-        for fila in ingresos:
+            tipo="ingreso", estado="confirmado").order_by()
+        eventos |= Q(miembro_id__in=ingresos.values("miembro_id"))
+    historial = defaultdict(list)
+    for evento in Cargo.objects.filter(eventos).select_related("tipo", "miembro").order_by("desde", "pk"):
+        historial[evento.miembro_id].append(evento)
+    if financiero:
+        por_dia = ingresos.values("miembro_id", "organizacion__nombre", "organizacion_id", "fecha").annotate(
+            usd=Sum("monto_usd"))
+        for fila in por_dia.iterator(chunk_size=1000):
             pk = fila["miembro_id"]
             tipo = acreditado(historial[pk], fila["fecha"])
             if not d["tipo"] or d["tipo"] == tipo:
                 totales[(fila["organizacion__nombre"], fila["organizacion_id"], tipo)] += fila["usd"]
-                individual[pk] += fila["usd"]
-    filas, distribucion = [], Counter()
-    residentes = activos = 0
-    for m in base.select_related("organizacion", "tipo__compartido", "user").order_by(
-            "organizacion__nombre", "organizacion_id", "-es_dueno", "nombre_visible", "pk"):
-        tipo = director if m.es_dueno else m.tipo.compartido if m.tipo_id else None
-        if d["tipo"] and tipo != d["tipo"]:
-            continue
-        if m.activa:
-            activos += 1
-            residentes += int(m.es_residente)
-            distribucion[(m.organizacion, tipo)] += 1
-        filas.append((m, historial[m.pk], individual[m.pk]))
-    seleccion = [m.pk for m, _, _ in filas]
+                if pk in seleccion:
+                    individual[pk] += fila["usd"]
+    filas = [(m, historial[m.pk], individual[m.pk]) for m in pagina]
     cambios = TrasladoMiembro.objects.filter(region=region, origen__organizacion__region=region,
         destino__organizacion__region=region).filter(Q(origen_id__in=seleccion) |
         Q(destino_id__in=seleccion)).select_related(
             "origen__organizacion", "destino__organizacion", "origen__user")
-    return dict(filas=filas, activos=activos, residentes=residentes, distribucion=distribucion.items(),
+    return dict(pagina=pagina, filas=filas, activos=activos, residentes=residentes, distribucion=distribucion.items(),
                 cambios=cambios, financiero=financiero, totales=totales.items())
 
 
+@sensitive_post_parameters("clave_actual")
 @never_cache
 @login_required
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -206,12 +290,29 @@ def identidad(request, region_id):
         ctx.update(perfil=perfil, vinculo=vinculo, tipos=TipoCompartido.objects.filter(region=region),
                    equipo=AccesoRegional.objects.filter(region=region, activo=True).select_related(
                        "usuario", "residencia__organizacion", "residencia__user"))
+        actual = None
+        if "corregir" in request.GET or accion == "corregir":
+            try:
+                pk = int(request.GET.get("corregir", ""))
+                if not 0 < pk < 2**63:
+                    raise ValueError
+            except ValueError:
+                raise PermissionDenied
+            actual = get_object_or_404(AccesoRegional.objects.select_related(
+                "usuario", "residencia__organizacion", "residencia__user"),
+                pk=pk, region=region, activo=True, residencia__organizacion__region=region)
+            ctx["actual"] = actual
+            ctx["correccion"] = Correccion(region, request.user, actual,
+                                           request.POST if accion == "corregir" else None)
         if request.method == "POST":
-            form = {"tipo": perfil, "vinculo": vinculo}.get(accion)
+            form = {"tipo": perfil, "vinculo": vinculo, "corregir": ctx.get("correccion")}.get(accion)
             if not form:
                 raise PermissionDenied
             if form.is_valid():
                 try:
+                    if accion == "corregir":
+                        corregir(request, region, actual.pk, form.cleaned_data)
+                        return redirect(request.path + "#residencias")
                     guardar(request.user, region, accion, form.cleaned_data)
                     return redirect(request.path + "#catalogo")
                 except ValidationError as error:

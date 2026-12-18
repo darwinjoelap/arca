@@ -93,3 +93,12 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 - [ ] Para Arenales queda pendiente el informe real. No aplicar reglas específicas. Tras aprobación, asignar perfiles compatibles desde la ficha de miembro, sin reemplazar usuario, credenciales ni membresía. Detenerse ante cambios de acceso o cuenta, cargos inciertos y obligaciones. Verificar antes y después conteos, referencias de movimientos, saldos por moneda, directivos e historial. Conservar los perfiles heredados.
 - [ ] Confirmar todas las residencias de responsables y las opcionales de delegados. Probar el cambio de casa, la revocación del origen y la consulta autorizada desde cada dominio. Definir un procedimiento auditado de corrección de vínculos erróneos antes de su uso real.
 - [ ] Mantener bloqueos previos de recuperación, seguridad, dispositivos y dominios hasta aportar evidencia.
+
+## Estado tras 7A
+
+Se ejecutaron diagnóstico, restauración real, conciliación, ensayo de las once migraciones, corrección auditada de residencias, paginación y pruebas locales. Los controles anteriores con casillas abiertas se cierran únicamente cuando se cumple el conjunto de sus condiciones. Revisar [el procedimiento de 7B](DIA_7B.md).
+
+- [ ] Aprobar la región, correspondencias individuales y cualquier elevación de privilegios de Arenales. Validar residencias del equipo.
+- [ ] Revisar el SHA final y confirmar de nuevo las ramas de Railway. Autorizar por separado el push para CI y el corte de producción.
+- [ ] Confirmar recuperación de emergencia del administrador general, custodia de la frase nueva y claves de MFA. Comprobar proxy y límites reales. Ensayar la reversión con escrituras posteriores y fijar objetivos de recuperación.
+- [ ] Validar TLS, cookies, CSRF, PWA física, sincronización de colas anteriores y monitoreo externo. Tomar y verificar un respaldo de corte actualizado.
