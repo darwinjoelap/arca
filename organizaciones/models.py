@@ -291,6 +291,10 @@ class Membresia(ModeloDeOrganizacion):
                 raise ValidationError("El director y los administradores necesitan un usuario para entrar.")
 
     def save(self, *args, **kwargs):
+        if self.pk and self.activa:
+            from regiones.models import TrasladoMiembro
+            if TrasladoMiembro.objects.filter(origen_id=self.pk).exists():
+                raise ValidationError("La membresía histórica de un traslado no puede reactivarse.")
         # Segunda barrera además de clean(): el tipo nunca cruza de organización,
         # aunque el guardado no venga de un formulario.
         if self.tipo_id and self.tipo.organizacion_id != self.organizacion_id:

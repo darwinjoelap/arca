@@ -178,7 +178,7 @@ def movimiento_form(request, tipo=None, pk=None):
     instancia = None
     if pk is not None:
         # Solo los propios, y nunca una asignación: esa la registró la organización.
-        instancia = get_object_or_404(MovimientoPersonal, pk=pk, membresia=m, origen__isnull=True)
+        instancia = get_object_or_404(MovimientoPersonal, pk=pk, membresia=m, origen__isnull=True, apertura_traslado__isnull=True, cierre_traslado__isnull=True)
         tipo = instancia.tipo
     form = MovimientoPersonalForm(request.POST or None, instance=instancia, membresia=m, tipo=tipo)
     if request.method == "POST" and form.is_valid():
@@ -196,7 +196,7 @@ def movimiento_form(request, tipo=None, pk=None):
 @require_POST
 def movimiento_eliminar(request, pk):
     m = _con_cuenta(request)
-    get_object_or_404(MovimientoPersonal, pk=pk, membresia=m, origen__isnull=True).delete()
+    get_object_or_404(MovimientoPersonal, pk=pk, membresia=m, origen__isnull=True, apertura_traslado__isnull=True, cierre_traslado__isnull=True).delete()
     messages.success(request, "Movimiento eliminado de tu cuenta personal.")
     return redirect("personal:cuenta")
 

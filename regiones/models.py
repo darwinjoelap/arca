@@ -119,3 +119,38 @@ class Intentos(models.Model):
     clave = models.CharField(max_length=64, primary_key=True)
     ventana = models.PositiveBigIntegerField(db_index=True)
     total = models.PositiveIntegerField(default=0)
+
+
+class Factor(models.Model):
+    usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    cifrado = models.BinaryField()
+    ultimo = models.BigIntegerField(default=-1)
+    reservas = models.JSONField(default=list)
+
+
+class Respaldo(models.Model):
+    identificador = models.CharField(max_length=120, unique=True)
+    fecha = models.DateTimeField()
+    expira = models.DateTimeField()
+    sha256 = models.CharField(max_length=64)
+    verificada = models.DateTimeField()
+    restaurado = models.BooleanField(default=False)
+    procedimiento = models.CharField(max_length=120)
+
+
+class TrasladoMiembro(models.Model):
+    origen = models.OneToOneField("organizaciones.Membresia", on_delete=models.PROTECT, related_name="traslado_salida")
+    destino = models.OneToOneField("organizaciones.Membresia", on_delete=models.PROTECT, related_name="traslado_entrada")
+    region = models.ForeignKey(Region, on_delete=models.PROTECT)
+    responsable = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    registrado = models.DateTimeField(auto_now_add=True)
+    fecha = models.DateField()
+    modalidad = models.CharField(max_length=12, choices=[("cerrar", "Cerrar"), ("trasladar", "Trasladar fondos")])
+    motivo = models.CharField(max_length=180)
+    destino_fondos = models.CharField(max_length=180)
+    saldo_usd = models.DecimalField(max_digits=18, decimal_places=4)
+    saldo_ves = models.DecimalField(max_digits=18, decimal_places=4)
+    salida = models.OneToOneField("personal.MovimientoPersonal", on_delete=models.PROTECT, null=True,
+                                  related_name="cierre_traslado")
+    entrada = models.OneToOneField("personal.MovimientoPersonal", on_delete=models.PROTECT, null=True,
+                                   related_name="apertura_traslado")

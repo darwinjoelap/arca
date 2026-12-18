@@ -13,3 +13,11 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
+
+
+from cryptography.fernet import Fernet
+
+MFA_KEYS = [Fernet.generate_key()]
+MFA_OBLIGATORIO = False
+PROXIES_CONFIABLES = []
+ENTORNO_PRUEBAS_AISLADO = True

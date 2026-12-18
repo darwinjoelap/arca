@@ -132,9 +132,17 @@ class ConsolaTests(TestCase):
         r = self.client.get(self.casa+"?baja=1", **CENTRO)
         self.assertContains(r, "irreversible")
         return dict(accion="eliminar", nombre=self.a.nombre, clave_actual="prueba", acepto="si",
-                    respaldo="copia de prueba", revision=r.context["revision"])
+                    respaldo="ensayo", revision=r.context["revision"])
 
+    def evidencia(self):
+        from .models import Respaldo
+        ahora = timezone.now()
+        Respaldo.objects.create(identificador="ensayo", fecha=ahora, expira=ahora+timedelta(days=1),
+            sha256="a"*64, verificada=ahora, restaurado=True, procedimiento="Simulación aislada")
+
+    @override_settings(ENSAYO_BAJA=True)
     def test_eliminar_aislada(self):
+        self.evidencia()
         datos = self.datos_baja()
         for campo in ["nombre", "acepto", "clave_actual", "revision", "respaldo"]:
             self.assertEqual(self.client.post(self.casa, {**datos, campo: ""}, **CENTRO).status_code, 400)
@@ -143,14 +151,27 @@ class ConsolaTests(TestCase):
         self.assertTrue(Organizacion.objects.filter(pk=self.b.pk).exists())
         self.assertTrue(AccesoTecnico.objects.filter(casa_id=self.a.pk, accion__startswith="Baja").exists())
 
+    def test_referencia_arbitraria_no_autoriza(self):
+        self.evidencia()
+        datos = self.datos_baja()
+        self.assertEqual(self.client.post(self.casa, datos, **CENTRO).status_code, 400)
+        with self.settings(ENSAYO_BAJA=True):
+            datos["respaldo"] = "inventado"
+            self.assertEqual(self.client.post(self.casa, datos, **CENTRO).status_code, 400)
+        self.assertTrue(Organizacion.objects.filter(pk=self.a.pk).exists())
+
+    @override_settings(ENSAYO_BAJA=True)
     def test_conservacion_anual(self):
+        self.evidencia()
         Ejercicio.objects.create(organizacion=self.a, nombre="Cerrado", fecha_inicio=date(2024, 1, 1),
                                  fecha_fin=date(2024, 12, 31), cerrado=True)
         datos = self.datos_baja()
         self.assertEqual(self.client.post(self.casa, datos, **CENTRO).status_code, 400)
         self.assertTrue(Organizacion.objects.filter(pk=self.a.pk).exists())
 
+    @override_settings(ENSAYO_BAJA=True)
     def test_antiguedad(self):
+        self.evidencia()
         from cambio.models import TasaCambio
         fecha = timezone.localdate()-timedelta(days=370)
         ej = Ejercicio.objects.create(organizacion=self.a, nombre="Anterior", fecha_inicio=fecha, fecha_fin=fecha + timedelta(days=1))
@@ -168,16 +189,20 @@ class ConsolaTests(TestCase):
             self.client.post("/cuentas/login/", {"username": "bloqueo", "password": "prueba"}, **CENTRO)
         self.assertEqual(self.client.post("/cuentas/login/", {"username": "bloqueo"}, **CENTRO).status_code, 429)
 
+    @override_settings(ENSAYO_BAJA=True)
     def test_general_elimina_con_respaldo(self):
+        self.evidencia()
         self.client.force_login(self.admin)
         url = f"{BASE}0/{self.a.pk}/"
         r = self.client.get(url+"?baja=1", **ADMIN)
         datos = dict(accion="eliminar", nombre=self.a.nombre, clave_actual="prueba", acepto="si",
-                     respaldo="copia simulada", revision=r.context["revision"])
+                     respaldo="ensayo", revision=r.context["revision"])
         self.assertEqual(self.client.post(url, datos, **ADMIN).status_code, 302)
         self.assertFalse(Organizacion.objects.filter(pk=self.a.pk).exists())
 
+    @override_settings(ENSAYO_BAJA=True)
     def test_inventario_modificado_bloquea(self):
+        self.evidencia()
         datos = self.datos_baja()
         Caja.objects.create(organizacion=self.a, nombre="Nueva")
         self.assertEqual(self.client.post(self.casa, datos, **CENTRO).status_code, 400)

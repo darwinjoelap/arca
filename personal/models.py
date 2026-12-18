@@ -10,7 +10,7 @@ Quién la ve: su dueño siempre. El director, solo si el superadmin encendió
 """
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 
 from cambio.models import MontoBimonedaMixin
@@ -108,7 +108,22 @@ class MovimientoPersonal(MontoBimonedaMixin, ModeloDeOrganizacion):
         if errores:
             raise ValidationError(errores)
 
+    def proteger_cierre(self):
+        from organizaciones.models import Membresia
+        from regiones.models import TrasladoMiembro
+        Membresia.objects.select_for_update().get(pk=self.membresia_id)
+        if TrasladoMiembro.objects.filter(origen_id=self.membresia_id).exists() or (
+                self.pk and TrasladoMiembro.objects.filter(entrada_id=self.pk).exists()):
+            raise ValidationError("Cuenta cerrada o asiento de traslado protegido.")
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        self.proteger_cierre()
+        return super().delete(*args, **kwargs)
+
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        self.proteger_cierre()
         if self.membresia.organizacion_id != self.organizacion_id:
             raise ValidationError("El movimiento es de otra organización.")
         if self.concepto_id and self.concepto.membresia_id and self.concepto.membresia_id != self.membresia_id:

@@ -65,6 +65,9 @@ def evaluar(casa, bloquear=False):
         if b < a or b >= aniversario(a) - timedelta(days=1):
             motivos.append("Ejercicio anual cerrado o fechas inconsistentes.")
             break
+    from .models import TrasladoMiembro
+    if TrasladoMiembro.objects.filter(Q(origen__organizacion=casa) | Q(destino__organizacion=casa)).exists():
+        motivos.append("Hay miembros trasladados entre casas.")
     if en_transito(casa):
         motivos.append("Fondos en tránsito. Resolver la recepción o devolución.")
     if enlaces.exists():
@@ -108,6 +111,11 @@ def huella(casa, actor, resumen, inicio):
 
 def eliminar(casa, actor, datos):
     """Requiere transacción, autorización, bloqueo y reautenticación en la vista."""
+    from .monitor import baja_permitida
+    from .models import Respaldo
+    evidencia = Respaldo.objects.select_for_update().order_by("-fecha").first()
+    if not baja_permitida() or not evidencia or datos.get("respaldo") != evidencia.identificador:
+        raise ValidationError("Baja deshabilitada. Falta autorización de ensayo y restauración verificada.")
     resumen, inicio, motivos, series = evaluar(casa, bloquear=True)
     try:
         anterior = signing.loads(datos.get("revision", ""), salt="arca.baja", max_age=600)

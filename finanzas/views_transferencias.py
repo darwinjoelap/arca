@@ -2,6 +2,7 @@ from uuid import uuid4
 
 from django import forms
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
 from django.db.models import Q
@@ -70,6 +71,7 @@ def bandeja(request):
     bancos = list(cuentas(casa).select_related("caja"))
     operaciones = propias.select_related("origen", "destino", "reversion", "revierte").prefetch_related(
         "eventos__cuenta", "eventos__usuario").order_by("-pk")
+    operaciones = Paginator(operaciones, 25).get_page(request.GET.get("pagina"))
     for t in operaciones:
         t.historial = list(t.eventos.all())
         t.ultimo = t.historial[-1]

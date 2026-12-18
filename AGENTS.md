@@ -2,7 +2,7 @@
 
 ## Arquitectura y decisiones
 
-Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-70 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
+Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-76 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
 
 Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve identidad, permisos y bitácora. organizaciones administra membresías, ejercicios y plataforma. finanzas concentra el libro y los traslados. presupuestos, reportes, inventario y personal mantienen sus propias reglas. cambio administra tasas y sync recibe movimientos con o sin conexión. Mantener las reglas en servicios compartidos por las distintas vías de entrada.
 
@@ -36,7 +36,9 @@ ARCA es el producto y arcadeo.app es el dominio. Mantener una sola proyección R
 
 Usar finanzas/transferencias.py para órdenes institucionales en igual moneda. Solo el destino confirma su cuenta. El rechazo no devuelve fondos. Conservar los eventos, conciliar tránsito al corte y probar concurrencia, ejercicios cerrados y subconjuntos. No reutilizar el flujo para cuentas personales. En administración aplicar A-66 a A-70. Solo plataforma o responsable activo de su región gestionan casas. No aceptar roles, estado superior ni región efectiva del cliente regional. Usar esta_vigente y q_vigente. Mantener la pausa regional independiente de plataforma y vencimiento. Bloquear pausa voluntaria con tránsito y conservar sesiones revocadas al reactivar.
 
-Antes de considerar una baja, revisar regiones/conservacion.py, las nuevas relaciones y el procedimiento de respaldo de PLAN_LANZAMIENTO. Nunca probar con datos reales. Bloquear ante incertidumbre, dependencia externa, un año de actividad o ejercicio anual cerrado. No confundir la referencia declarada con una copia comprobada. Traslado de miembros y cuentas personales de A-65 pendiente.
+Antes de considerar una baja, revisar regiones/conservacion.py, las nuevas relaciones y el procedimiento de respaldo de PLAN_LANZAMIENTO. Nunca probar con datos reales. Bloquear ante incertidumbre, dependencia externa, un año de actividad o ejercicio anual cerrado. No confundir la referencia declarada con una copia comprobada. Mantener bloqueadas las bajas reales según A-72. Solo usar evidencia de ensayo en bases locales test_. Nunca pedir la frase de respaldo por chat ni registrar semillas, QR o códigos. Mantener MFA en todos los caminos privilegiados y validar el último proxy antes de confiar en cabeceras.
+
+Para traslados personales usar regiones/miembros.py y A-75/A-76. Revalidar región, responsable, cuenta, cuotas y saldo al confirmar. No cambiar propietarios históricos, no reactivar la membresía anterior ni forzar diferencias de cambio. Probar carreras con dos conexiones y separación de los libros. Para liberar una versión revisar la lista del día 7.
 
 ## Validación local
 

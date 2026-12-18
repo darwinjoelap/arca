@@ -1,0 +1,18 @@
+{% extends "regiones/base.html" %}
+{% block principal %}
+<h1>Continuidad operativa</h1><p>Consulta local del servidor · {{ ahora|date:"d/m/Y H:i:s" }}</p>
+<div class="row g-3">
+<section class="col-lg-6"><div class="card p-4 h-100"><h2>Aplicación</h2>
+<p>Esta solicitud recibió respuesta. Disponibilidad externa sin verificar.</p>
+<p>PostgreSQL · {{ db|yesno:"Consulta respondida,No disponible" }}</p>
+<p>Casas activas · {{ activas }}　Inactivas · {{ inactivas }}</p></div></section>
+<section class="col-lg-6"><div class="card p-4 h-100"><h2>Actualización BCV</h2>
+{% if tasa %}<p>Última tasa automática registrada el {{ tasa.creada_en|date:"d/m/Y H:i" }} para el {{ tasa.fecha|date:"d/m/Y" }}.</p>{% else %}<p>Sin tasa automática registrada.</p>{% endif %}
+<p>Última ejecución del cron y disponibilidad externa sin verificar.</p></div></section>
+<section class="col-lg-6"><div class="card p-4 h-100"><h2>Transferencias</h2>
+<p>Pendientes de recepción · {{ recepcion }}</p><p>Pendientes de devolución · {{ devolucion }}</p></div></section>
+<section class="col-lg-6"><div class="card p-4 h-100"><h2>Respaldos</h2>
+{% if copia %}<p>{{ copia.identificador }} · {{ copia.fecha|date:"d/m/Y H:i" }}</p><code class="text-break">{{ copia.sha256 }}</code>
+<p>Comprobación · {{ copia.verificada|date:"d/m/Y H:i" }} · {{ copia.procedimiento }}</p>{% endif %}
+<p>Restauración reciente · {{ verificada|yesno:"Verificada,No verificada" }}</p><p>Bajas reales deshabilitadas.</p></div></section>
+</div>{% endblock %}

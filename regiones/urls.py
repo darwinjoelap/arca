@@ -2,8 +2,12 @@ from django.urls import path
 from . import panel, views
 from .analisis import analisis
 from .administracion import consola
+from .monitor import monitor
+from .miembros import miembros
 
 urlpatterns = [
+    path("miembros/<int:region_id>/", miembros),
+    path("monitor/", monitor),
     path("administracion/<int:region_id>/", consola),
     path("administracion/<int:region_id>/<int:casa_id>/", consola),
     path("", panel.inicio),

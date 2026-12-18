@@ -51,6 +51,7 @@
 <tbody>{% for fila,celdas in rep.filas_para_plantilla %}<tr class="{% if fila.clase == 'total' %}fw-bold table-light{% endif %}">
 {% for valor,tono,col in celdas %}<td data-label="{{ col.titulo }}"><span class="etiqueta d-md-none">{{ col.titulo }}</span>{% if forloop.first and fila.enlace and "movimientos" in caps %}<a href="{% querystring casa=fila.enlace informe='movimientos' %}#informe">{{ valor }}</a>{% elif valor == None %}—{% elif col.tipo == "monto" %}{{ valor|floatformat:2 }}{% elif col.tipo == "pct" %}{{ valor|floatformat:1 }} %{% elif rep.clave == "alertas" and forloop.last %}<a href="{% querystring informe=valor %}#informe">Ver detalle</a>{% else %}{{ valor }}{% endif %}</td>{% endfor %}
 </tr>{% endfor %}</tbody></table></div>{% endif %}
+{% include "regiones/paginas.html" %}
 {% for nota in rep.notas %}<div class="small text-secondary">{{ nota }}</div>{% endfor %}
 </section>
 {% endblock %}

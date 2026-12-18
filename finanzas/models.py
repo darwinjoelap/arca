@@ -281,8 +281,15 @@ class Movimiento(MontoBimonedaMixin, ModeloDeOrganizacion):
             self.calcular_montos()
         super().save(*args, **kwargs)
 
+    @transaction.atomic
     def transicionar(self, nuevo_estado, usuario, motivo=None):
         """Único método que cambia `estado`."""
+        if self.miembro_id:
+            from organizaciones.models import Membresia
+            from regiones.models import TrasladoMiembro
+            Membresia.objects.select_for_update().get(pk=self.miembro_id)
+            if hasattr(self, "asignacion_personal") and TrasladoMiembro.objects.filter(origen_id=self.miembro_id).exists():
+                raise ValidationError("Una asignación incluida en un cierre personal requiere revisión.")
         if nuevo_estado not in self._TRANSICIONES.get(self.estado, set()):
             raise ValidationError(
                 f"No se puede pasar de «{self.get_estado_display()}» a «{self.Estado(nuevo_estado).label}»."

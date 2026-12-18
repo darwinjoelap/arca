@@ -12,6 +12,8 @@ from .models import RegistroAuditoria
 def _bitacora_login(sender, request, user, **kwargs):
     # La cuenta es de una organización: el evento se anota ahí para que su
     # director lo vea. Las de plataforma quedan sin organización.
+    if request is not None:
+        request.login_correcto = True
     organizacion = user.organizacion_cuenta
     registrar(
         request, RegistroAuditoria.Accion.LOGIN,

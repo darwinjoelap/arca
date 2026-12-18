@@ -35,14 +35,14 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 - [x] Consolas general y regional, altas, asignación inicial de región, relevo y credenciales, pausa regional separada, revisión de conservación y baja controlada sobre datos de prueba.
 - [x] Validar dos regiones y tres tamaños en Chrome local. Límites de autenticación central, reautenticación en consola y revocación al suspender.
 - [ ] Verificar TOTP y recuperación de A-70, revisar rutas antiguas de administración, intentos detrás del proxy y sesiones ante vencimiento natural. No habilitar bajas reales hasta probar la recuperación.
-- [ ] Mantener A-65 para jornada posterior. Traslado con identidad explícita, fecha efectiva, revocación del acceso anterior, nuevo perfil y credenciales propias, historial de cuotas, asignaciones y anticipos en origen. Definir cierre documentado y cuenta a cero o débito y crédito personales vinculados. Requerir decisión ante saldo negativo, obligaciones, anticipos o moneda distinta. No generar transferencia institucional automática.
+- [x] Implementar A-65 en día 6. Traslado con identidad explícita, fecha efectiva, revocación del acceso anterior, nuevo perfil y credenciales propias, historial de cuotas, asignaciones y anticipos en origen. Definir cierre documentado y cuenta a cero o débito y crédito personales vinculados. Requerir decisión ante saldo negativo, obligaciones, anticipos o moneda distinta. No generar transferencia institucional automática.
 
 ### Procedimiento previo obligatorio para una baja real
 
 1. Interrumpir escrituras de la casa, revisar pendientes sin conexión, dependencias y A-68. Si hay duda, detener la baja.
 2. Solicitar a plataforma un respaldo consistente cifrado de PostgreSQL compartido con acceso restringido, fecha, referencia e integridad verificadas. No descargarlo al repositorio ni compartirlo con la región.
 3. Restaurar en un entorno aislado autorizado, verificar integridad, conteos y posibilidad de recuperación selectiva sin sobrescribir otras casas. Registrar evidencia privada y referencia. Ante fallo o falta de evidencia, bloquear operativamente la baja.
-4. Repetir inventario, reautenticación y confirmación explícita. Conservar evidencia y comprobar reporte y registro técnico posterior. La aplicación solo recoge la declaración y la huella de referencia. Automatizar la comprobación de copia en día 6.
+4. Repetir inventario, reautenticación y confirmación explícita. Conservar evidencia y comprobar reporte y registro técnico posterior. Aplicar A-72. Bajas reales deshabilitadas hasta verificación independiente.
 
 ### Activación futura de dominios · requiere autorización
 
@@ -55,11 +55,32 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 
 ## Día 6 — Monitorización, PWA, respaldos y recuperación
 
-- [ ] Verificar salud web, PostgreSQL, cron y última copia desde la consola. Restaurar en aislamiento.
-- [ ] Sincronizar pendientes del origen anterior y verificar reinstalación en Android y iPhone antes de redirigir.
+- [x] Monitor general, prueba PostgreSQL independiente, control de bajas reales, MFA, revisión de intentos y flujo regional de traslado de miembros con conciliación.
+- [x] Ensayo de restauración sintético cifrado con GPG, migración desde el esquema del día 5 y validación en PostgreSQL 18 local. No acredita recuperación del respaldo de producción.
+- [x] Chrome local con dos orígenes simulados, inicio de sesión, manifiesto, service worker, prueba de IndexedDB sin conexión, sincronización, repetición de UUID y conservación de pendiente de otro usuario.
+- [ ] Restaurar artefacto real y validar integridad y recuperación selectiva. Incorporar evidencia autenticada al monitor. Mantener deshabilitada la baja definitiva de producción.
+- [ ] Validar proxy, MFA y recuperación en preproducción, cookies de dominio, instalación real en Android e iPhone y transición de pendientes. Repetir carga con concurrencia y archivos PDF grandes.
 
-## Día 7 — Validación integral y lanzamiento controlado
+### Guía de recuperación aislada
 
-- [ ] Aprobar CI y pruebas con dos regiones, múltiples roles y operación sin conexión.
-- [ ] Cerrar riesgos críticos, verificar reversión y obtener autorización expresa de lanzamiento.
-- [ ] Verificar versión, HTTPS, autenticación y tareas tras la publicación.
+1. En GitHub Actions revisar Respaldo de la base y su artefacto vigente. Registrar ejecución, identificador, fecha, caducidad y SHA-256. Descargar únicamente el ZIP cifrado a una carpeta privada fuera del repositorio. Comparar la huella del ZIP antes de extraer su único .dump.gpg. Suspender si difiere.
+2. Preparar una máquina o volumen desechable cifrado, sin servicios de salida, credenciales de producción ni tareas automáticas. Usar PostgreSQL 18 aislado con usuarios locales restringidos y autenticación robusta. Comprobar host, puerto, nombre y ausencia de datos previos. No usar DATABASE_URL heredada de .env.
+3. El propietario introduce la frase exclusivamente en el diálogo local de GnuPG (pinentry). No enviarla por chat, línea de comandos, variables persistentes o logs. Descifrar en almacenamiento efímero privado. Comprobar la integridad GPG y el catálogo pg_restore --list. Restaurar solo en la base vacía con pg_restore --single-transaction --exit-on-error --no-owner --no-privileges. Nunca ejecutar sobre producción ni conectar la aplicación restaurada a servicios externos.
+4. Verificar esquema, restricciones y relaciones, casas sin región, conteos de organizaciones, usuarios, movimientos, presupuestos e inventario, asignaciones, importes congelados y saldos. Comparar con evidencia del respaldo. Ejecutar migrate --plan, migrate --noinput, migrate --check y check con configuración aislada. Repetir controles. Comprobar acceso MFA de prueba con las claves de recuperación custodiadas cuando corresponda. Conservar solo evidencia técnica sin información privada, retirar el entorno y los temporales de forma segura.
+5. Una copia disponible o una prueba de listado no equivalen a restauración. Exigir validación independiente de huella y origen antes de registrar un resultado como verificado. La aplicación no tiene permiso de descarga, escritura en GitHub ni apertura de bajas en producción.
+
+### Activación escalonada de seguridad
+
+- Custodiar claves Fernet independientes en gestor de secretos fuera de la base. ARCA_MFA_KEYS admite una lista separada por comas con la clave de escritura primero. Conservar las anteriores durante la rotación hasta reinscribir los factores y probar la recuperación de copias antiguas. No incluir claves en tickets, documentación ni capturas.
+- Configurar inicialmente ARCA_MFA_OBLIGATORIO en falso. Inscribir desde Seguridad a cada administrador y responsable, comprobar un nuevo inicio y un código de reserva, renovar los códigos utilizados y validar un segundo administrador independiente. Solo entonces activar la obligatoriedad. La falta de clave de cifrado en cuentas inscritas bloquea el acceso. Probar recuperación y no retirar factores manualmente como atajo.
+- Verificar desde preproducción la dirección del último salto de Railway y el efecto del proxy Cloudflare. Registrar solo comprobaciones sin IP personales. No confiar en redes públicas, cabeceras aportadas por el cliente ni rangos universales. Configurar ARCA_PROXIES_CONFIABLES con CIDR mínimos únicamente tras confirmar la sobrescritura de X-Real-IP. Probar redes distintas, errores, reintentos y sesiones revocadas. Consultar [cabeceras de Railway](https://docs.railway.com/networking/public-networking/specs-and-limits).
+
+## Día 7 — Lista obligatoria para autorizar el lanzamiento
+
+- [ ] Aprobar revisión del código, CI sobre el commit candidato, auditoría de dependencias y migración ensayada desde respaldo real. Comprobar reversión de aplicación y esquema sin pérdida de registros nuevos.
+- [ ] Validar copia real descifrada, restauración y reconciliación, responsables de recuperación y objetivos de pérdida y tiempo de recuperación. Mantener bajas reales bloqueadas.
+- [ ] Inscribir y comprobar MFA de todas las cuentas privilegiadas, protección y rotación de claves, códigos de recuperación, revocación de sesiones, proxy y cuotas. Revisar accesos heredados y probar delegados de otra región.
+- [ ] Validar traslados personales e institucionales con datos de ensayo, perfiles de destino, obligaciones, saldos, cierres, auditoría, concurrencia y exportaciones PDF y Excel. Revisar diferencias cambiarias bloqueadas con el propietario.
+- [ ] Seguir los pasos de dominios de día 5, incluidos autorización previa, TLS, cookies por host, CSRF, hosts incorrectos, continuidad en el dominio anterior, reversión y sincronización de todas las colas antiguas antes de redirigir. Probar instalación, sesión, captura y reintentos en Android e iPhone.
+- [ ] Confirmar pruebas externas de disponibilidad, /salud/, /salud/postgresql/, cron BCV, alertas de respaldo y rendimiento concurrente. Dar seguimiento a HSTS antes de extenderlo a subdominios.
+- [ ] Obtener autorización expresa del propietario para publicar, fusionar y desplegar. Después comprobar commit de web y tareas, HTTPS, PostgreSQL, BCV, PWA y plan de reversión.

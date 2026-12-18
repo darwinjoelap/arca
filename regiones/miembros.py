@@ -1,0 +1,188 @@
+"""Cambio de membresía entre casas sin alterar la propiedad de los históricos."""
+from django import forms
+from django.contrib.auth.validators import UnicodeUsernameValidator
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods
+
+from cambio.services import SinTasaError, convertir
+from core.models import Usuario
+from finanzas.models import Anticipo, CuotaMiembro, Movimiento
+from finanzas.services import estado_cuotas, tasa_para
+from organizaciones.models import Ejercicio, Membresia, Organizacion, TipoMiembro
+from organizaciones.services import clave_temporal, validar_limite_usuarios
+from personal.models import MovimientoPersonal
+from personal.services import saldo
+from .administracion import auditar, responsable
+from .models import Region, TrasladoMiembro
+from .services import permisos
+
+
+class Seleccion(forms.ModelChoiceField):
+    def label_from_instance(self, objeto):
+        if isinstance(objeto, Membresia):
+            return f"{objeto.nombre} · miembro {objeto.pk}"
+        return f"{objeto.nombre} · {objeto.organizacion.nombre}"
+
+
+class TrasladoForm(forms.Form):
+    miembro = Seleccion(queryset=Membresia.objects.none())
+    perfil = Seleccion(queryset=TipoMiembro.objects.none(), label="Perfil de la casa de destino")
+    usuario = forms.CharField(max_length=150, validators=[UnicodeUsernameValidator()],
+                              label="Nueva identidad de acceso en destino")
+    fecha = forms.DateField(initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    modalidad = forms.ChoiceField(choices=TrasladoMiembro._meta.get_field("modalidad").choices)
+    motivo = forms.CharField(max_length=180)
+    destino_fondos = forms.CharField(max_length=180, label="Destino o justificación del saldo")
+    confirmar = forms.BooleanField(label="Confirmo identidad, perfil, saldo y revocación del acceso anterior.")
+    clave_actual = forms.CharField(widget=forms.PasswordInput(), label="Su contraseña actual")
+
+    def __init__(self, *args, origen, destino, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["miembro"].queryset = Membresia.objects.filter(
+            organizacion=origen, activa=True, es_dueno=False, es_administrador=False,
+            traslado_salida__isnull=True).select_related("user", "tipo")
+        self.fields["perfil"].queryset = TipoMiembro.objects.filter(
+            organizacion=destino, activo=True, puede_supervisar=False).select_related("organizacion")
+
+
+def validar_obligaciones(m, fecha):
+    if Anticipo.objects.filter(organizacion=m.organizacion, miembro=m, estado="pendiente").exists():
+        raise ValidationError("Debe rendir los anticipos pendientes.")
+    if Movimiento.objects.filter(miembro=m, estado=Movimiento.Estado.REGISTRADO).exists():
+        raise ValidationError("Hay movimientos pendientes de aprobación.")
+    cuotas = CuotaMiembro.objects.filter(membresia=m)
+    if cuotas.exists():
+        ejercicios = Ejercicio.objects.filter(organizacion=m.organizacion)
+        if cuotas.filter(vigente_hasta__isnull=True).exists() or cuotas.filter(vigente_hasta__gte=fecha).exists():
+            raise ValidationError("Revise la vigencia de las cuotas antes del traslado.")
+        for cuota in cuotas:
+            if not ejercicios.filter(fecha_inicio__lte=cuota.vigente_desde, fecha_fin__gte=cuota.vigente_hasta).exists():
+                raise ValidationError("La cobertura de las cuotas requiere revisión.")
+        for ej in ejercicios:
+            if any(f["pendiente"] for f in estado_cuotas(m.organizacion, ej, fecha, m)):
+                raise ValidationError("Existen diferencias de cuotas sin resolver.")
+
+
+def liquidar(m, nuevo, fecha, modalidad, importes):
+    ves, usd = importes
+    if not ves and not usd:
+        return None, None
+    if ves <= 0 or usd <= 0 or not m.tiene_permiso("tiene_cuenta_personal"):
+        raise ValidationError("Saldo negativo, incompleto o sin cuenta habilitada. Requiere revisión.")
+    if modalidad == "trasladar" and not nuevo.tiene_permiso("tiene_cuenta_personal"):
+        raise ValidationError("El perfil debe permitir una cuenta personal.")
+    movimientos = []
+    extremos = [(m, "egreso")]
+    if modalidad == "trasladar":
+        extremos.append((nuevo, "ingreso"))
+    for miembro, tipo in extremos:
+        try:
+            tasa, _ = tasa_para(fecha, miembro.organizacion)
+        except SinTasaError:
+            raise ValidationError("Falta tasa válida para la fecha.")
+        if convertir(usd, "USD", tasa.valor) != importes:
+            raise ValidationError("Los equivalentes no concilian con la tasa local. Se requiere revisión.")
+        mov = MovimientoPersonal.objects.create(organizacion=miembro.organizacion, membresia=miembro,
+            fecha=fecha, tipo=tipo, moneda="USD", monto=usd, tasa=tasa,
+            descripcion="Cierre de cuenta personal" if modalidad == "cerrar" else "Traslado de fondos personales")
+        movimientos.append(mov)
+    if saldo(m) != (0, 0) or saldo(nuevo) != (importes if modalidad == "trasladar" else (0, 0)):
+        raise ValidationError("No se pudo conciliar el traslado.")
+    return movimientos[0], movimientos[1] if len(movimientos) == 2 else None
+
+
+@transaction.atomic
+def trasladar(actor, region, origen, destino, datos):
+    actor = Usuario.objects.select_for_update().get(pk=actor.pk)
+    casas = list(Organizacion.objects.select_for_update().filter(Organizacion.q_vigente(),
+        region=region, pk__in=[origen.pk, destino.pk]).order_by("pk"))
+    if len(casas) != 2 or not Region.objects.select_for_update().filter(pk=region.pk, activa=True).exists():
+        raise PermissionDenied
+    if actor.is_superuser or actor.organizacion_cuenta_id or not actor.is_active or actor.debe_cambiar_clave:
+        raise PermissionDenied
+    responsable(actor, region)
+    if not actor.check_password(datos["clave_actual"]):
+        raise ValidationError("Reautenticación incorrecta.")
+    m = Membresia.objects.select_for_update(of=("self",)).filter(pk=datos["miembro"].pk, activa=True,
+        organizacion=origen, es_dueno=False, es_administrador=False).first()
+    perfil = TipoMiembro.objects.select_for_update().filter(pk=datos["perfil"].pk, organizacion=destino,
+        activo=True, puede_supervisar=False).first()
+    if not m or not perfil or TrasladoMiembro.objects.filter(origen=m).exists():
+        raise PermissionDenied
+    fecha, modo = datos["fecha"], datos["modalidad"]
+    if fecha != timezone.localdate() or modo not in ("trasladar", "cerrar") or not datos.get("confirmar"):
+        raise ValidationError("Confirme un traslado efectivo hoy.")
+    if not datos["motivo"].strip() or not datos["destino_fondos"].strip():
+        raise ValidationError("Documente el motivo y el destino del saldo.")
+    if m.movimientos_personales.filter(fecha__gt=fecha).exists():
+        raise ValidationError("Hay registros personales posteriores al cierre.")
+    validar_obligaciones(m, fecha)
+    actual = saldo(m)
+    if str(actual[0]) != datos["ves"] or str(actual[1]) != datos["usd"]:
+        raise ValidationError("El saldo cambió. Revise la cuenta y vuelva a confirmar.")
+    if not perfil.tiene_cuenta_personal and (m.tiene_permiso("tiene_cuenta_personal") or actual != (0, 0)):
+        raise ValidationError("El perfil de destino debe habilitar la nueva cuenta personal.")
+    destino = next(c for c in casas if c.pk == destino.pk)
+    validar_limite_usuarios(destino)
+    clave = clave_temporal()
+    user = Usuario.objects.create_user(datos["usuario"], password=clave, organizacion_cuenta=destino,
+                                       debe_cambiar_clave=True)
+    nuevo = Membresia.objects.create(organizacion=destino, tipo=perfil, nombre_visible=m.nombre, user=user)
+    salida, entrada = liquidar(m, nuevo, fecha, modo, actual)
+    m.activa = False
+    m.save(update_fields=["activa"])
+    if m.user_id:
+        if not Usuario.objects.filter(pk=m.user_id, organizacion_cuenta=origen, is_superuser=False,
+                                      is_staff=False).update(is_active=False):
+            raise PermissionDenied
+    registro = TrasladoMiembro.objects.create(origen=m, destino=nuevo, responsable=actor, region=region,
+        fecha=fecha, modalidad=modo, motivo=datos["motivo"], destino_fondos=datos["destino_fondos"],
+        saldo_ves=actual[0], saldo_usd=actual[1], salida=salida, entrada=entrada)
+    for casa in casas:
+        auditar(actor, casa, f"Traslado de miembro {registro.pk}")
+    return nuevo, clave
+
+
+@sensitive_post_parameters("clave_actual")
+@never_cache
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def miembros(request, region_id):
+    caps = permisos(request.user, region_id)
+    if request.user.is_superuser or "delegar" not in caps:
+        raise PermissionDenied
+    region = get_object_or_404(Region, pk=region_id, activa=True)
+    casas = Organizacion.objects.filter(Organizacion.q_vigente(), region=region)
+    ctx = dict(casas=casas, region=region, caps=caps, titulo="Traslado de miembros", recurso="miembros")
+    if request.GET.get("origen") == request.GET.get("destino") and request.GET.get("origen"):
+        ctx["error"] = "Seleccione dos casas distintas."
+    elif request.GET.get("origen") and request.GET.get("destino"):
+        try:
+            for clave_id in ("origen", "destino", "miembro"):
+                if request.GET.get(clave_id) and not 0 < int(request.GET[clave_id]) < 2**63:
+                    raise ValueError
+            origen = get_object_or_404(casas, pk=int(request.GET["origen"]))
+            destino = get_object_or_404(casas.exclude(pk=origen.pk), pk=int(request.GET["destino"]))
+            form = TrasladoForm(request.POST or None, origen=origen, destino=destino)
+            ctx.update(form=form, origen=origen, destino=destino)
+            if request.GET.get("miembro"):
+                m = get_object_or_404(form.fields["miembro"].queryset, pk=int(request.GET["miembro"]))
+                form.fields["miembro"].initial = m.pk
+                form.fields["miembro"].disabled = True
+                ves, usd = saldo(m)
+                ctx.update(m=m, ves=str(ves), usd=str(usd))
+                if request.method == "POST" and form.is_valid():
+                    datos = dict(form.cleaned_data, ves=request.POST.get("ves"), usd=request.POST.get("usd"))
+                    nuevo, clave = trasladar(request.user, region, origen, destino, datos)
+                    request.clave_correcta = True
+                    return render(request, "regiones/acceso_casa.html", dict(usuario=nuevo.user.username,
+                        clave=clave, enlace=f"https://{destino.slug}.arcadeo.app/", volver=request.path))
+        except (ValueError, OverflowError, IntegrityError, ValidationError) as exc:
+            ctx["error"] = " ".join(exc.messages) if isinstance(exc, ValidationError) else "Revise las casas y la identidad de destino."
+    return render(request, "regiones/traslado_miembro.html", ctx)

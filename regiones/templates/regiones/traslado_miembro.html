@@ -1,0 +1,17 @@
+{% extends "regiones/base.html" %}
+{% block principal %}
+<h1>Traslado de miembros</h1><p>{{ region.nombre }} · El historial y las obligaciones permanecen en la casa de origen.</p>
+{% if error %}<p class="alert alert-danger">{{ error }}</p>{% endif %}
+<form class="card p-3 mb-3" method="get">
+<div class="row g-3"><label class="col-md-6">Casa de origen<select class="form-select" name="origen" required>{% for c in casas %}<option value="{{ c.pk }}" {% if c == origen %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></label>
+<label class="col-md-6">Casa de destino<select class="form-select" name="destino" required><option value="">Elegir otra casa</option>{% for c in casas %}<option value="{{ c.pk }}" {% if c == destino %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></label></div>
+<button class="btn btn-dark mt-3 align-self-start">Consultar miembros</button></form>
+{% if form and not m %}<form class="card p-3" method="get"><input type="hidden" name="origen" value="{{ origen.pk }}"><input type="hidden" name="destino" value="{{ destino.pk }}">
+<label>Miembro de origen {{ form.miembro }}</label><button class="btn btn-dark mt-3 align-self-start">Revisar cuenta</button></form>{% endif %}
+{% if m %}<section class="card p-4"><h2>{{ m.nombre }} · {{ origen.nombre }} → {{ destino.nombre }}</h2>
+<p>Saldo personal · {{ usd }} USD y su equivalente histórico {{ ves }} VES</p>
+<p>El cierre documenta la salida del saldo. El traslado genera una entrada por el mismo importe en la nueva cuenta. Ambas modalidades revocan el acceso anterior.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="ves" value="{{ ves }}"><input type="hidden" name="usd" value="{{ usd }}">
+<div class="row g-3">{% for campo in form %}<div class="col-md-6">{{ campo.as_field_group }}</div>{% endfor %}</div>
+<button class="btn btn-dark mt-4">Confirmar traslado</button></form></section>{% endif %}
+{% endblock %}

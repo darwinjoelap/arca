@@ -32,7 +32,8 @@
 <details><summary>Crear responsable regional</summary><form method="post" class="mt-3">{% csrf_token %}{% include "regiones/elegir_region.html" %}
 <label>Usuario nuevo<input name="usuario" required autocomplete="off"></label>
 {% include "regiones/reautenticar.html" %}<button class="btn btn-dark" name="accion" value="responsable">Crear acceso</button></form></details>
-<details class="mt-3"><summary>Monitorización y respaldos</summary><p class="mt-2">Pendientes de configuración. La ruta <a href="/salud/">Salud del proceso</a> solo comprueba el proceso web.</p></details></div>{% endif %}
+<a class="mt-3" href="/regional/monitor/">Monitorización y respaldos →</a></div>{% endif %}
+{% if region and "delegar" in caps %}<p><a href="/regional/miembros/{{ region.pk }}/">Trasladar miembro entre casas</a></p>{% endif %}
 <details id="alta" class="card mb-3" {% if error %}open{% endif %}><summary>Alta de casa</summary>
 <form method="post" class="mt-3">{% csrf_token %}
 {% if user.is_superuser %}{% include "regiones/elegir_region.html" with opcional=True %}{% else %}<p>Región · {{ region.nombre }}</p>{% endif %}
@@ -44,7 +45,7 @@
 {% for c in casas %}<div class="fila"><div class="me-auto"><a class="fw-bold fs-6" href="{{ base }}{{ c.pk }}/">{{ c.nombre }}</a><div class="text-secondary">{{ c.slug }}.arcadeo.app · {{ c.region.nombre|default:"Sin región" }}</div></div>
 {% if c.activa_hasta %}<span>Vence {{ c.activa_hasta|date:"d/m/Y" }}</span>{% endif %}
 <span class="estado {% if not c.esta_vigente %}pausa{% endif %}">{{ c.estado_texto }}</span>
-<a href="{{ base }}{{ c.pk }}/">Administrar →</a></div>{% empty %}<p>Sin casas para esta selección.</p>{% endfor %}</div>
+<a href="{{ base }}{{ c.pk }}/">Administrar →</a></div>{% empty %}<p>Sin casas para esta selección.</p>{% endfor %}{% include "regiones/paginas.html" %}</div>
 {% else %}
 <div class="flex mb-3"><span class="estado {% if not casa.esta_vigente %}pausa{% endif %}">{{ casa.estado_texto }}</span><span>{{ casa.slug }}.arcadeo.app</span>
 {% if casa.esta_vigente or user.is_superuser %}<a href="/regional/casas/{{ casa.pk }}/resumen/">Observar casa</a>{% endif %}

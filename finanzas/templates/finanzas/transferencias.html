@@ -36,4 +36,5 @@
 {% else %}<div class="col-md-5"><button class="btn btn-outline-danger" name="accion" value="revertir">Enviar reversión por el importe total</button></div>{% endif %}
 </form>{% endif %}
 </article>{% empty %}<p>Sin transferencias registradas.</p>{% endfor %}
+{% include "regiones/paginas.html" with pagina=operaciones %}
 {% endblock %}

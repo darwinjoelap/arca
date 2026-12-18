@@ -42,7 +42,7 @@ class DominioMiddleware:
                     raise PermissionDenied
                 request.session["organizacion_id"] = casa.pk
         if central:
-            comunes = ("/cuentas/login/", "/cuentas/logout/", "/cuentas/password_change/",
+            comunes = ("/cuentas/mfa/", "/cuentas/login/", "/cuentas/logout/", "/cuentas/password_change/",
                        "/static/", "/salud/", "/favicon.ico", "/regional/")
             if host == ADMIN:
                 comunes += ("/admin/", "/plataforma/", "/cambio/")
@@ -54,7 +54,7 @@ class DominioMiddleware:
                 if host == DOMINIO and not AccesoRegional.objects.filter(
                         usuario=u, activo=True, region__activa=True).exists():
                     raise PermissionDenied
-                if u.debe_cambiar_clave and not path.startswith(("/cuentas/password_change/", "/cuentas/logout/")):
+                if u.debe_cambiar_clave and not path.startswith(("/cuentas/mfa/", "/cuentas/password_change/", "/cuentas/logout/")):
                     return redirect("password_change")
             if path == "/":
                 return redirect("/regional/" if u.is_authenticated else "/cuentas/login/")

@@ -5,6 +5,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
 from django.db.models import F, Sum
 from django.db.models.functions import TruncMonth
@@ -316,6 +317,8 @@ def construir(ctx):
             "organizacion_id", "fecha", "numero_vale", "tipo", "concepto_id", "partida_regional", campo)
         if ctx["clave"] != "movimientos":
             datos = ()
+        elif not ctx["exportando"]:
+            datos = ctx["pagina"] = Paginator(datos, 50).get_page(ctx["numero_pagina"])
         informes.append(tabla("movimientos", "Movimientos confirmados",
             ["Casa", "Fecha", "Vale", "Tipo", "Concepto", "Partida", *importes("Monto")],
             [(ids[i], d.isoformat(), str(n), t, cat.get(c, "Sin concepto"), nombres[p], v)
@@ -388,6 +391,7 @@ def analisis(request, formato=None):
                ejercicios=ejercicios, fechas=fechas, moneda=moneda, opciones=opciones, seleccion=seleccion,
                estado=estado, conceptos=conceptos, nombres=nombres, concepto=concepto, partida=partida,
                periodos=PERIODOS, modo=q.get("periodo", "rango"), recurso="analisis")
+    ctx.update(exportando=bool(formato), numero_pagina=q.get("pagina"))
     ctx.update(otro_desde=otro_desde, otro_hasta=otro_hasta)
     clave = ctx["clave"] = q.get("informe", "resumen")
     if clave == "intervalos" and not otro_desde:

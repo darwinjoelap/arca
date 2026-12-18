@@ -4,6 +4,7 @@ from datetime import timedelta
 from django import forms
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core import signing
+from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Q
@@ -107,6 +108,7 @@ def ejecutar(request, region_id, casa_id, accion):
     if accion in ("eliminar", "relevo", "restablecer", "responsable", "asignar"):
         if not datos.get("clave_actual") or not actor.check_password(datos["clave_actual"]):
             raise ValidationError("Reautenticación incorrecta.")
+        request.clave_correcta = True
     clave = usuario = None
     if not casa:
         if accion == "responsable" and general:
@@ -220,6 +222,9 @@ def consola(request, region_id, casa_id=None):
             historial=AccesoTecnico.objects.filter(casa_id=casa.pk, accion__startswith="Administración ·").order_by("-pk")[:30])
         if request.GET.get("baja") or request.POST.get("accion") == "eliminar":
             resumen, inicio, motivos, _ = evaluar(casa)
+            from .monitor import baja_permitida
+            if not baja_permitida():
+                motivos.append("Bajas reales deshabilitadas. Solo se admite un ensayo aislado con respaldo verificado.")
             ctx.update(resumen=resumen, inicio=inicio, motivos=motivos,
                        revision=signing.dumps(huella(casa, u, resumen, inicio), salt="arca.baja", compress=True))
     else:
@@ -229,6 +234,7 @@ def consola(request, region_id, casa_id=None):
             usuarios=Membresia.objects.filter(organizacion__in=activas, activa=True, user__is_active=True).count(),
             vencen=activas.filter(activa_hasta__lte=hoy+timedelta(days=7)).count())
         q = request.GET.get("q", "").strip()
-        ctx["casas"] = casas.select_related("region").filter(Q(nombre__icontains=q) | Q(slug__icontains=q))
+        listado = casas.select_related("region").filter(Q(nombre__icontains=q) | Q(slug__icontains=q))
+        ctx["casas"] = ctx["pagina"] = Paginator(listado.order_by("nombre", "pk"), 30).get_page(request.GET.get("pagina"))
         ctx["q"] = q
     return render(request, "regiones/consola.html", ctx, status=400 if ctx.get("error") else 200)

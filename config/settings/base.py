@@ -70,6 +70,7 @@ MIDDLEWARE = [
     # request.membresia, y obliga a cambiar la clave temporal.
     "regiones.middleware.DominioMiddleware",
     "regiones.seguridad.LimitarAcceso",
+    "regiones.mfa.SegundoFactor",
     "core.middleware.OrganizacionActivaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -182,3 +183,9 @@ LOGGING = {
     },
 }
 SILENCED_SYSTEM_CHECKS = ["auth.W004"]  # el username es único por organización; lo resuelve core.backends
+
+
+MFA_KEYS = env.list("ARCA_MFA_KEYS", default=[])
+MFA_OBLIGATORIO = env.bool("ARCA_MFA_OBLIGATORIO", default=False)
+PROXIES_CONFIABLES = env.list("ARCA_PROXIES_CONFIABLES", default=[])
+ENSAYO_BAJA = False

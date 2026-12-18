@@ -1,0 +1,21 @@
+{% extends "regiones/base.html" %}
+{% block principal %}
+<section class="card p-4 mx-auto" style="max-width:510px">
+<h1 class="h3">Verificación en dos pasos</h1>
+{% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+{% if reservas %}<h2>Códigos de recuperación</h2>
+<p>Guárdelos en un lugar seguro. Cada código se utiliza una sola vez. No volverán a mostrarse.</p>
+{% for c in reservas %}<code>{{ c }}</code>{% endfor %}
+<a class="mt-4" href="/">Continuar</a>
+{% else %}
+<form method="post" autocomplete="off">{% csrf_token %}
+{% if qr or reto %}
+{% if qr %}<p>Escanee el QR con su autenticador y confirme en diez minutos. No comparta esta imagen.</p><img width="265" style="max-width:100%" alt="QR de inscripción" src="data:image/png;base64,{{ qr }}">{% endif %}
+<label class="w-100">Código del autenticador{% if reto %} o de recuperación{% endif %}<input class="form-control" name="codigo" required maxlength="24" autocomplete="one-time-code"></label>
+<button class="btn btn-dark mt-3" name="accion" value="{% if qr %}activar{% else %}verificar{% endif %}">Verificar</button>
+{% else %}
+{% if activo %}<p>Segundo factor activo. Para sustituir el dispositivo, confirme su contraseña. Se invalidarán los códigos anteriores al completar el cambio.</p>{% else %}<p>Confirme su contraseña para vincular un autenticador.</p>{% endif %}
+<label class="w-100">Contraseña actual<input class="form-control" name="clave_actual" type="password" required autocomplete="current-password"></label>
+<button class="btn btn-dark mt-3" name="accion" value="iniciar">Vincular autenticador</button>
+{% endif %}</form>{% endif %}</section>
+{% endblock %}

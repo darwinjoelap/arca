@@ -290,6 +290,9 @@ def miembro_toggle_activa(request, pk):
         except ValidationError as error:
             messages.error(request, " ".join(error.messages))
             return redirect("organizaciones:miembro_lista")
+    if hasattr(membresia, "traslado_salida"):
+        messages.error(request, "La membresía anterior se conserva como historial.")
+        return redirect("organizaciones:miembro_lista")
     membresia.activa = not membresia.activa
     membresia.save(update_fields=["activa"])
     registrar(
