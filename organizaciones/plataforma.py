@@ -3,10 +3,7 @@
 Alta de organizaciones con su director, y control de la suscripción: plan,
 vencimiento, límite de usuarios, suspensión. Estructura tomada de Ordo.
 
-Diferencia deliberada con Ordo: aquí NO existe «entrar como soporte». El
-superadmin administra la suscripción pero no ve el dinero de la organización
-(decisión A-03); lo único que decide sobre sus datos es el interruptor
-`director_ve_cuentas_personales`.
+La observación de una casa usa rutas separadas y no concede membresía.
 """
 
 from functools import wraps
@@ -39,10 +36,16 @@ def solo_plataforma(vista):
     return login_required(envoltura)
 
 
+def _enlace(request, organizacion):
+    if getattr(request, "origen", "") == "admin.arcadeo.app":
+        return f"https://{organizacion.slug}.arcadeo.app/"
+    return request.build_absolute_uri(f"/{organizacion.slug}/")
+
+
 def _credenciales(request, organizacion, membresia, clave, titulo):
     respuesta = render(request, "organizaciones/credenciales.html", {
         "titulo": titulo, "nombre": membresia.nombre, "usuario": membresia.user.username, "clave": clave,
-        "organizacion_nombre": organizacion.nombre, "enlace": request.build_absolute_uri(f"/{organizacion.slug}/"),
+        "organizacion_nombre": organizacion.nombre, "enlace": _enlace(request, organizacion),
         "volver": reverse("plataforma:editar", args=[organizacion.pk]), "volver_texto": organizacion.nombre,
     })
     respuesta["Cache-Control"] = "no-store"
@@ -106,7 +109,7 @@ def editar(request, pk):
         "-activa", "-es_dueno", "-es_administrador", "nombre_visible")
     return render(request, "plataforma/form.html", {
         "form": form, "o": organizacion, "miembros": miembros, "director": organizacion.director,
-        "n_acceso": organizacion.usuarios_con_acceso(), "enlace": request.build_absolute_uri(f"/{organizacion.slug}/"),
+        "n_acceso": organizacion.usuarios_con_acceso(), "enlace": _enlace(request, organizacion),
     })
 
 

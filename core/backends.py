@@ -22,5 +22,14 @@ class UsuarioPorOrganizacionBackend(ModelBackend):
             Usuario().set_password(password)   # mismo tiempo de respuesta exista o no
             return None
         if usuario.check_password(password) and self.user_can_authenticate(usuario):
+            from regiones.middleware import ADMIN, DOMINIO
+            from regiones.models import AccesoRegional
+            origen = getattr(request, "origen", None)
+            accesos = AccesoRegional.objects.filter(usuario=usuario)
+            if origen == DOMINIO:
+                if usuario.is_superuser or not accesos.filter(activo=True, region__activa=True).exists():
+                    return None
+            elif accesos.exists() or (origen == ADMIN and not usuario.is_superuser):
+                return None
             return usuario
         return None

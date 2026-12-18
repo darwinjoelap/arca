@@ -47,6 +47,7 @@ THIRD_PARTY_APPS = [
 LOCAL_APPS = [
     "core",
     "organizaciones",
+    "regiones",
     "cambio",
     "finanzas",
     "presupuestos",
@@ -67,6 +68,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # Después de la autenticación: resuelve request.organizacion y
     # request.membresia, y obliga a cambiar la clave temporal.
+    "regiones.middleware.DominioMiddleware",
     "core.middleware.OrganizacionActivaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

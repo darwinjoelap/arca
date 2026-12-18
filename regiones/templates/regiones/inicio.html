@@ -1,0 +1,10 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>ARCADEO</title>
+<h1>{% if user.is_superuser %}Administración general{% else %}Supervisión regional{% endif %}</h1>
+{% if user.is_superuser %}<a href="/admin/regiones/region/">Regiones</a> · <a href="/plataforma/">Organizaciones</a> · <a href="/admin/core/usuario/">Plataforma</a>{% endif %}
+{% for region in regiones %}<h2>{{ region.nombre }}</h2>
+{% if user.is_superuser %}<a href="/regional/{{ region.pk }}/responsables/">Responsables</a>
+{% else %}<a href="/regional/{{ region.pk }}/tipos/">Tipos</a> · <a href="/regional/{{ region.pk }}/usuarios/">Usuarios</a> · <a href="/regional/{{ region.pk }}/catalogo/">Catálogo</a>{% endif %}
+{% endfor %}
+<h2>Consulta por organización</h2>
+{% for casa in casas %}<p>{{ casa.nombre }} · <a href="/regional/casas/{{ casa.pk }}/movimientos/">Movimientos</a> · <a href="/regional/casas/{{ casa.pk }}/cuentas/">Cuentas</a></p>{% endfor %}
+<form method="post" action="/cuentas/logout/">{% csrf_token %}<button>Salir</button></form></html>

@@ -2,6 +2,20 @@
 
 Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la siguiente.
 
+## Día 2 de ARCADEO · 18 de diciembre de 2026
+
+- [x] Punto de recuperación local 6a5c697. La línea base volvió a aprobar 234 pruebas en PostgreSQL 18.
+- [x] Resultado final en PostgreSQL 18 aislado, 259 aprobadas (234 existentes y 25 nuevas) en 15,279 s. Se comprobó que una asociación regional no cambia la partida ni el estado de un presupuesto aprobado. Sin migraciones pendientes. En la primera ejecución ampliada se corrigió la prueba de auditoría para distinguir el evento global de login de las consultas observadoras.
+- [x] Migración aditiva regiones.0001 y organizaciones.0005. Se probó una organización creada en organizaciones.0004, conservando nombre, enlace y región nula al actualizar. No se asignaron organizaciones reales.
+- [x] Administración de regiones desde Django Admin y asignación inicial explícita. Altas y suscripciones desde plataforma. Cuentas regionales nuevas, tipos y permisos independientes. No hay transferencia automática entre regiones.
+- [x] Observador por origen con registro privado de soporte. Consulta JSON por sección y estado de ingresos y egresos por casa en PDF o Excel. Comparación por intervalo como servicio interno.
+- [x] Catálogo opcional con referencia monetaria y selección por casa. Asociación local por POST en /organizacion/catalogo/<concepto_id>/<partida_id>/ sin crear conceptos.
+- [x] Se retiraron de Admin las consultas financieras, presupuestos, bitácora y edición directa de membresías, tipos locales y ejercicios. Los usuarios gestionados en Admin se limitan a plataforma. Se mantienen la tasa global y la configuración de organizaciones. La recuperación por correo está bloqueada.
+- [x] pip-audit por identificador distinto y paquete dio 74 identificadores en 91 entradas iniciales (certifi 1, Django 15, Pillow 55, soupsieve 3). No se equiparan avisos con vulnerabilidades explotables en la aplicación. Revisar especialmente peticiones TLS, procesamiento de imágenes y selección de HTML del BCV. Django 5.2.20 y certifi 2026.10.18 dejaron 58 identificadores. Se validaron Pillow 13.0.0 y soupsieve 4.0 en un entorno separado con 234 pruebas antes de incorporarlos. pip check y auditoría final de las versiones fijadas sin hallazgos.
+- [ ] Antes del lanzamiento, probar en navegadores reales y revisar orígenes de confianza. PWA, caché de recursos, IndexedDB, almacenamiento local y sesión pertenecen al origen. En cada dispositivo conservar la instalación anterior, revisar y sincronizar pendientes con la identidad original, comprobar confirmación y cola vacía, instalar la nueva PWA desde la casa y verificar el manifiesto. No borrar datos ni redirigir automáticamente.
+- [ ] Evaluar limitación compartida de intentos por identidad y origen con expiración y protección contra bloqueo abusivo. Priorizar MFA para plataforma y responsables con recuperación verificada. No están activadas estas medidas. Continúan W005 y W021, auth.W004 silenciada, aviso local de staticfiles y BCV simulado sin red.
+- [ ] Completar directorio, interfaz de adopción, ejecución, alertas, estadísticas, acceso multirregional administrable, recuperación regional y monitorización real de servicio y respaldos. No activar DNS ni HTTPS desde esta rama.
+
 ## Hecho — Fase 0 (infraestructura) y Fase 1 (organizaciones y acceso)
 
 - [x] Proyecto Django 5.2 con settings `base` / `local` / `production` / `test` y `Procfile` para Railway
@@ -26,7 +40,7 @@ Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la
 - [x] check sin incidencias visibles, una silenciada. check --deploy con ajustes de producción y variables locales informó security.W005 y security.W021. Evaluar HSTS para subdominios y precarga tras validar HTTPS de todos los dominios.
 - [x] CI preparada en .github/workflows/validacion.yml. Pendiente primera ejecución remota.
 - [ ] Revisar 91 entradas de pip-audit -r requirements.txt --no-deps --disable-pip, con duplicados, en certifi 2026.7.22, Django 5.2.17, Pillow 11.0.0 y soupsieve 2.10. Validar aplicabilidad y compatibilidad de parches el día 2. No se actualizaron paquetes.
-- [ ] **Requiere aprobación.** A-07 y A-37 restringen el acceso financiero del soporte. finanzas/admin.py y presupuestos/admin.py permiten consulta global de solo lectura desde /admin/. Se propone retirar esa consulta y probar ambas interfaces administrativas. Sin cambios de permisos en el día 1.
+- [x] A-07 y A-37 revisadas el día 2 por autorización del propietario. Consultar A-52 a A-56.
 - [ ] Railway responde 200 en /salud/ sin consultar la base. En la auditoría arcadeo.app no resolvía y web no tenía dominio personalizado. Revisar la referencia fija en core/views.py y preservar los pendientes offline del origen anterior.
 
 Ver [plan de lanzamiento](PLAN_LANZAMIENTO.md). Las cifras siguientes corresponden a hitos históricos.
@@ -155,7 +169,7 @@ Servicio tareas configurado en Railway. Falta validar en registros recientes la 
 - Inventario: sin registro sin conexión, sin fotos, sin conteo físico guiado y sin enlace con el egreso de la compra. Un artículo por cantidad no distingue unidades individuales (40 sillas son una fila, no 40 fichas).
 - Carga desde Excel: no trae traslados, presupuesto, cuotas ni anticipos; los movimientos entran confirmados y necesitan una tasa de su fecha o anterior (para historia vieja, la plataforma carga antes esas tasas a mano).
 - Tasa: si el BCV cambia su página, la consulta falla y avisa en el log del Cron; no hay alerta por correo.
-- Traspasar la dirección de una organización: solo desde `/admin/`.
+- Transferencia de dirección pendiente de un flujo controlado al restringir la edición de membresías en Admin.
 - Recuperar la contraseña por correo: ya no se ofrece; la restablece el director (o la plataforma, la del director).
 - La pantalla de entrada lleva el nombre de la organización, pero no su logo ni sus colores.
 - Suscripción: no hay cobro, historial de pagos ni aviso automático de vencimiento; el plan es una etiqueta y lo único que limita es la fecha y el número de usuarios.

@@ -47,6 +47,7 @@ def validar_limite_usuarios(organizacion, excluir=None):
 
 # Primeros segmentos de URL que usa Arca: no pueden ser el enlace de una organización.
 RESERVADOS = {
+    "regional", "regiones", "mail", "smtp", "cdn", "status", "auth", "observador", "assets", "beta", "dev",
     "admin", "api", "cuentas", "cuenta", "organizacion", "organizaciones", "cambio", "libro", "personal",
     "presupuestos", "reportes", "inventario", "sync", "plataforma", "salud", "sin-conexion", "static", "media",
     "favicon.ico", "manifest.json", "sw.js", "arca", "www", "app", "soporte", "ayuda", "login", "entrar", "instalar", "manifest",
@@ -88,7 +89,7 @@ def crear_organizacion(*, nombre, usuario_director, clave, nombre_director="", m
     if not clave:
         raise ValueError("Hace falta una clave temporal para crear al director.")
     organizacion = Organizacion.objects.create(
-        nombre=nombre, slug=slug or slug_disponible(nombre), moneda_base=moneda_base, **extra,
+        nombre=nombre, slug=validar_enlace(slug) if slug else slug_disponible(nombre), moneda_base=moneda_base, **extra,
     )
     usuario = get_user_model().objects.create_user(
         usuario_director, password=clave, organizacion_cuenta=organizacion, debe_cambiar_clave=True,

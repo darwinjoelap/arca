@@ -32,6 +32,14 @@ NOMBRES_PERMISOS = [nombre for nombre, _, _ in PERMISOS]
 
 
 class Organizacion(models.Model):
+    region = models.ForeignKey("regiones.Region", null=True, blank=True, on_delete=models.PROTECT)
+
+    def clean(self):
+        super().clean()
+        from .services import validar_enlace
+        if self.slug and not Organizacion.objects.filter(pk=self.pk, slug=self.slug).exists():
+            self.slug = validar_enlace(self.slug, self.pk)
+
     class Moneda(models.TextChoices):
         VES = "VES", "Bolívares"
         USD = "USD", "Dólares"

@@ -1,0 +1,97 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import Q
+
+from finanzas.models import Concepto
+
+PERMISOS = (
+    "finanzas", "movimientos", "presupuestos", "inventario", "personales",
+    "anticipos_cuotas", "reportes", "pdf", "excel", "comparar", "estadisticas",
+    "alertas", "observar", "catalogo",
+)
+
+
+class Region(models.Model):
+    nombre = models.CharField(max_length=100, unique=True)
+    activa = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.nombre
+
+
+class TipoRegional(models.Model):
+    region = models.ForeignKey(Region, on_delete=models.PROTECT)
+    nombre = models.CharField(max_length=80)
+    permisos = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["region", "nombre"], name="tipo_por_region")]
+
+    def clean(self):
+        if not isinstance(self.permisos, list) or any(p not in PERMISOS for p in self.permisos):
+            raise ValidationError("Permiso regional desconocido.")
+
+
+class AccesoRegional(models.Model):
+    region = models.ForeignKey(Region, on_delete=models.PROTECT)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    responsable = models.BooleanField(default=False)
+    activo = models.BooleanField(default=True)
+    tipo = models.ForeignKey(TipoRegional, null=True, blank=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["region", "usuario"], name="acceso_por_region"),
+            models.UniqueConstraint(fields=["region"], condition=Q(responsable=True, activo=True),
+                                    name="responsable_regional_activo"),
+            models.CheckConstraint(condition=Q(responsable=True, tipo=None) | Q(responsable=False, tipo__isnull=False),
+                                   name="rol_regional_exclusivo"),
+        ]
+
+    def clean(self):
+        if self.usuario_id and (self.usuario.is_superuser or self.usuario.is_staff or self.usuario.organizacion_cuenta_id):
+            raise ValidationError("Se requiere una cuenta regional independiente.")
+        if self.tipo_id and self.tipo.region_id != self.region_id:
+            raise ValidationError("Tipo de otra región.")
+
+
+class PartidaRegional(models.Model):
+    region = models.ForeignKey(Region, on_delete=models.PROTECT)
+    nombre = models.CharField(max_length=80)
+    descripcion = models.TextField(blank=True)
+    tipo = models.CharField(max_length=10, choices=Concepto.Tipo.choices)
+    referencia = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+    moneda = models.CharField(max_length=3, choices=[("USD", "USD"), ("VES", "VES")])
+    todas = models.BooleanField(default=True)
+    casas = models.ManyToManyField("organizaciones.Organizacion", blank=True)
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["region", "tipo", "nombre"], name="partida_comun_unica"),
+            models.CheckConstraint(condition=Q(referencia__gte=0) | Q(referencia=None), name="referencia_positiva"),
+        ]
+
+
+class VinculoConcepto(models.Model):
+    concepto = models.OneToOneField(Concepto, on_delete=models.PROTECT)
+    partida = models.ForeignKey(PartidaRegional, on_delete=models.PROTECT)
+
+    def clean(self):
+        casa = self.concepto.organizacion
+        p = self.partida
+        if (not p.activa or p.region_id != casa.region_id or p.tipo != self.concepto.tipo
+                or not (p.todas or p.casas.filter(pk=casa.pk).exists())):
+            raise ValidationError("La partida no está disponible para este concepto.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class AccesoTecnico(models.Model):
+    fecha = models.DateTimeField(auto_now_add=True)
+    actor_id = models.PositiveBigIntegerField()
+    casa_id = models.PositiveBigIntegerField(null=True)
+    accion = models.CharField(max_length=80)

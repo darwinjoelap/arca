@@ -120,6 +120,11 @@ def a_excel(reporte, organizacion, generado_por=""):
     hoja.print_title_rows = f"{fila_enc}:{fila_enc}"
 
     salida = BytesIO()
+    # Las etiquetas recibidas de una organización son texto, incluso si empiezan por '='.
+    for fila in hoja:
+        for celda in fila:
+            if celda.data_type == "f":
+                celda.data_type = "s"
     libro.save(salida)
     return salida.getvalue()
 

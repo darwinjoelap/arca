@@ -10,34 +10,36 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 - [x] Preparar CI y guía AGENTS.md.
 - [ ] Verificar la primera ejecución en GitHub Actions tras autorizar la publicación.
 
-## Día 2 — Seguridad y aislamiento multiorganización
+## Día 2 — Arquitectura jerárquica, seguridad y permisos
 
-- [ ] Obtener aprobación para resolver la discrepancia A-07/A-37 en Django Admin.
-- [ ] Probar que soporte sin membresía no consulta dinero y que dos organizaciones no comparten datos en vistas, exportaciones ni sincronización.
-- [ ] Revisar recuperación de claves, controles administrativos y avisos de dependencias. Validar las correcciones con la suite completa y repetir la auditoría.
+- [x] Introducir región opcional y accesos separados, sin asignación automática.
+- [x] Preparar observador, control de host, catálogo regional y consulta por período.
+- [x] Probar actualizaciones en PostgreSQL y repetir auditoría.
+- [ ] Confirmar alcance personal de soporte y política para asociaciones históricas.
 
-## Día 3 — Centro de control de ARCADEO
+## Día 3 — Dashboard regional y directorio visual de casas
 
-- [ ] Gestionar altas, suspensión, límites y vencimientos desde plataforma con permisos y bitácora.
-- [ ] Verificar transferencia de dirección sin perder la condición de director único ni mostrar datos financieros.
+- [ ] Mostrar solo casas autorizadas, navegación por capacidades y estados de acceso.
+- [ ] Completar consulta paginada, adopción local desde la interfaz.
+- [ ] Validar en navegador accesos, revocación, exportaciones y flujos de claves.
 
-## Día 4 — Suscripciones, pagos y renovaciones
+## Día 4 — Supervisión, comparaciones y reportes consolidados
 
-- [ ] Registrar pagos y renovaciones con historial por organización y evitar duplicados.
-- [ ] Probar límites, avisos, vencimiento y recuperación del acceso al renovar.
+- [ ] Conciliar totales, ejecución, partidas comunes, ejercicios, históricos, alertas y tendencias.
+- [ ] Probar USD y VES sin duplicar casas, traslados ni saldos. Verificar PDF y Excel consolidados.
 
-## Día 5 — Migración a arcadeo.app
+## Día 5 — Consola administrativa y configuración de dominios
 
-- [ ] Validar DNS, certificado HTTPS, hosts, CSRF, enlaces y manifiestos por organización.
-- [ ] Probar en Android y iPhone la sincronización de pendientes en el origen anterior antes de redirigir. Verificar acceso en el nuevo dominio y documentar reversión.
+- [ ] Validar mapa de asignaciones, altas, transferencia segura, renovaciones y credenciales.
+- [ ] Probar wildcard, HTTPS y cookies por host con autorización previa. Revisar MFA y límites de intentos.
 
-## Día 6 — Monitorización, respaldo y recuperación
+## Día 6 — Monitorización, PWA, respaldos y recuperación
 
-- [ ] Restaurar un respaldo cifrado en un entorno aislado, comprobar integridad y registrar tiempos.
-- [ ] Verificar alertas de disponibilidad, conexión PostgreSQL, respaldos y última ejecución real del BCV.
+- [ ] Verificar salud web, PostgreSQL, cron y última copia desde la consola. Restaurar en aislamiento.
+- [ ] Sincronizar pendientes del origen anterior y verificar reinstalación en Android y iPhone antes de redirigir.
 
-## Día 7 — Validación integral y lanzamiento
+## Día 7 — Validación integral y lanzamiento controlado
 
-- [ ] Aprobar CI y pruebas de extremo a extremo con dos organizaciones, diferentes roles y captura offline.
-- [ ] Cerrar riesgos críticos, verificar reversión y obtener autorización de lanzamiento.
-- [ ] Verificar versión publicada, HTTPS, acceso y tareas después del lanzamiento.
+- [ ] Aprobar CI y pruebas con dos regiones, múltiples roles y operación sin conexión.
+- [ ] Cerrar riesgos críticos, verificar reversión y obtener autorización expresa de lanzamiento.
+- [ ] Verificar versión, HTTPS, autenticación y tareas tras la publicación.

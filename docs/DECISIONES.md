@@ -27,8 +27,10 @@ de permisos vive en `organizaciones.models.PERMISOS`.
 `Organizacion.director_ve_cuentas_personales`, editable solo en `/admin/`. Apagado por defecto. Cada cambio queda
 en la bitácora de esa organización, y el miembro verá un aviso en su cuenta (Fase 5).
 
-**A-07 — El superadmin no entra a los datos de una organización.** Ser superusuario no da permisos dentro de una
-organización; para eso hace falta una membresía. Administra la plataforma desde `/admin/`.
+**A-07 — Identidades separadas y consulta autorizada (revisada el 18-12-2026).** La plataforma
+administra regiones, organizaciones y cuentas administrativas. Puede consultar casas a través del
+observador sin adquirir membresía ni permisos operativos. La consulta regional requiere acceso explícito
+vigente. A-06 sigue rigiendo al director local. La consulta personal regional requiere su permiso propio.
 
 **A-08 — Un director solo restablece la clave de usuarios exclusivos de su organización.** Si el usuario
 pertenece a otra organización o es de plataforma, se rechaza: de lo contrario un director podría tomar una
@@ -142,8 +144,11 @@ acceso no ocupan cupo. Cada cambio queda en la bitácora de esa organización.
 el director al crear o restablecer a un miembro. Formato `Arca-` + 10 caracteres sin los que se confunden. Se
 muestra una sola vez, en una respuesta sin caché, y obliga a cambiarla al entrar.
 
-**A-37 — Sin «entrar como soporte».** A diferencia de Ordo, el superadmin no entra a una organización: ve el
-equipo y la suscripción, nunca movimientos ni saldos. Sí puede restablecer la clave del director.
+**A-37 — Soporte observador sin suplantación (revisada el 18-12-2026).** El soporte conserva su
+identidad. Las consultas usan proyecciones de solo lectura y registro técnico privado de actor, fecha,
+acción y casa. No se copian importes ni credenciales al registro. Las acciones de negocio como cambiar
+la visibilidad local conservan su bitácora. Las cuentas personales quedan excluidas del soporte hasta
+confirmar esa autorización. Nunca se utiliza una clave de director para observar.
 
 **A-38 — Cada organización tiene su enlace y sus propios usuarios.** Como en Ordo: se entra por `/<enlace>/`
 y el usuario es único dentro de la organización (`organizacion_cuenta` + `username`), así que «maria» puede
@@ -223,6 +228,39 @@ instalada no tiene barra de direcciones).
 para cuatro ajustes. Se eligió el panel: comando de arranque, health check `/salud/` y reinicio del servicio
 `web`, y comando y horario del servicio `tareas`. Están escritos en docs/DESPLIEGUE.md para rehacerlos.
 Se borraron `railway.json` y `railway.cron.json`; `Procfile` queda como respaldo.
+
+**A-52 — Regiones.** Una organización pertenece como máximo a una región. La FK admite nulos
+durante la transición. Las migraciones no asignan casas. Inventariar enlaces y responsables, obtener
+la aprobación del mapa de casas, crear regiones y asignar individualmente desde administración.
+Verificar el directorio autorizado con dos identidades antes de abrir accesos. Las casas sin asignar
+siguen funcionando y no son visibles para regiones. El cambio posterior de región exige revisar
+históricos y vínculos del catálogo antes de habilitar una transferencia.
+
+**A-53 — Acceso y delegación.** Cada región admite un responsable activo. Una autorización adicional
+requiere otra fila explícita de acceso creada por plataforma. Solo el responsable gestiona sus tipos y
+cuentas. Las cuentas delegadas se crean nuevas, sin reutilizar usuarios de otra región. No se delegan
+la gestión de usuarios, el nombramiento de responsables ni privilegios de plataforma. El permiso de
+observación se combina con el del recurso. Exportar exige además reportes, finanzas y el formato.
+Se comprueban vigencia, región y tipo en cada consulta. Suspender una casa corta acceso local y
+regional. La plataforma conserva la consulta de soporte.
+
+**A-54 — Orígenes.** arcadeo.app corresponde a regiones, admin.arcadeo.app a plataforma y un único
+nivel de slug a cada casa. Configurar .arcadeo.app en ALLOWED_HOSTS solo cuando DNS y TLS estén
+listos. Mantener cookies por host y evitar comodines CSRF. Los centros observan en su propio origen
+bajo /regional/casas/, sin reenviar cookies ni emitir sesiones locales. Conservar el origen anterior
+y sus enlaces durante la transición. Revisar colisiones con nombres reservados antes del cambio.
+
+**A-55 — Catálogo opcional.** El identificador de PartidaRegional es común. El responsable o un
+delegado autorizado define disponibilidad, tipo, moneda y referencia. La administración local vincula
+un concepto existente del mismo tipo una sola vez. No copiar importes, modificar partidas aprobadas
+ni reescribir movimientos. Antes de presentar ejecución histórica acordar la fecha de efectividad
+de cada asociación. Desactivar impide nuevas asociaciones y conserva las anteriores.
+
+**A-56 — Comparaciones.** Solicitar un intervalo común inclusivo y una moneda USD o VES. Reutilizar
+reportes.services por casa, con los montos confirmados ya convertidos y sin sumar traslados,
+asignaciones personales ni saldos iniciales como ingresos. Eliminar casas repetidas y rechazar el
+conjunto completo ante una casa ajena. Para comparar ejercicios validar sus fechas y moneda antes
+de agregar. Los saldos son cortes a fecha y no se suman entre períodos.
 
 ## Heredadas de Edumia que siguen vigentes
 

@@ -20,7 +20,7 @@ CLAVE_SESION = "organizacion_id"
 # /sync/ contesta siempre en JSON y revisa la sesión por su cuenta: una
 # redirección aquí haría creer al teléfono que el envío se guardó.
 _PREFIJOS_LIBRES = (
-    "/admin/", "/cuentas/", "/cambio/", "/plataforma/", "/sync/", "/static/", "/salud/", "/sw.js", "/sin-conexion/", "/instalar/", "/manifest/", "/favicon.ico",
+    "/regional/", "/admin/", "/cuentas/", "/cambio/", "/plataforma/", "/sync/", "/static/", "/salud/", "/sw.js", "/sin-conexion/", "/instalar/", "/manifest/", "/favicon.ico",
 )
 
 
@@ -42,6 +42,8 @@ class OrganizacionActivaMiddleware:
         if usuario.debe_cambiar_clave and not libre:
             return redirect("password_change")
 
+        if request.path.startswith("/regional/"):
+            return self.get_response(request)
         self._resolver(request, usuario)
 
         if request.organizacion is None and not libre:
@@ -60,6 +62,8 @@ class OrganizacionActivaMiddleware:
             Organizacion.q_vigente("organizacion__"), user=usuario, activa=True
         ).select_related("organizacion", "tipo")
 
+        if getattr(request, "casa_host", None):
+            vigentes = vigentes.filter(organizacion=request.casa_host)
         organizacion_id = request.session.get(CLAVE_SESION)
         membresia = None
         if organizacion_id:

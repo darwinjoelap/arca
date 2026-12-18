@@ -1,0 +1,5 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Gestión regional</title>
+<a href="/regional/">Volver</a><h1>{{ region.nombre }} · {{ recurso|capfirst }}</h1>
+{% if clave %}<p>Contraseña temporal de un solo uso <code>{{ clave }}</code></p>{% endif %}
+<form method="post">{% csrf_token %}{{ form.as_p }}<button>Guardar</button></form>
+{% for obj in objetos %}<p><a href="/regional/{{ region.pk }}/{{ recurso }}/{{ obj.pk }}/">{{ obj.nombre|default_if_none:"" }} {{ obj.usuario.username }} · Editar</a></p>{% endfor %}</html>

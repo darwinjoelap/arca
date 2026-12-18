@@ -1,0 +1,73 @@
+"""Autorización por petición y lecturas sin contexto de membresía local."""
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+
+from finanzas.models import Anticipo, Arqueo, Concepto, Cuenta, CuotaMiembro, Movimiento
+from inventario.models import Articulo
+from organizaciones.models import Organizacion
+from personal.models import MovimientoPersonal
+from presupuestos.models import PartidaPresupuestaria, Presupuesto
+from reportes.services import estado_ingresos_egresos
+from .models import AccesoRegional, PERMISOS, PartidaRegional, VinculoConcepto
+
+LECTURAS = {
+    "movimientos": ("movimientos", Movimiento, ("id", "fecha", "tipo", "estado", "monto_usd", "monto_ves")),
+    "cuentas": ("finanzas", Cuenta, ("id", "nombre", "moneda", "saldo_inicial")),
+    "arqueos": ("finanzas", Arqueo, ("fecha", "cuenta_id", "saldo_sistema", "contado")),
+    "presupuestos": ("presupuestos", Presupuesto, ("id", "ejercicio_id", "moneda", "estado")),
+    "partidas": ("presupuestos", PartidaPresupuestaria, ("presupuesto_id", "concepto_id", "monto_mensual")),
+    "inventario": ("inventario", Articulo, ("id", "nombre", "codigo", "clase")),
+    "personales": ("personales", MovimientoPersonal, ("membresia_id", "fecha", "tipo", "monto_usd", "monto_ves")),
+    "cuotas": ("anticipos_cuotas", CuotaMiembro, ("membresia_id", "monto", "moneda")),
+    "anticipos": ("anticipos_cuotas", Anticipo, ("fecha", "estado", "monto")),
+}
+
+
+def permisos(usuario, region_id):
+    if not usuario.is_active or usuario.debe_cambiar_clave or usuario.organizacion_cuenta_id:
+        raise PermissionDenied
+    if usuario.is_superuser:
+        return set(PERMISOS) - {"catalogo", "personales"}
+    acceso = AccesoRegional.objects.select_related("tipo").filter(
+        usuario=usuario, activo=True, region_id=region_id, region__activa=True).first()
+    if not acceso or usuario.is_staff:
+        raise PermissionDenied
+    if acceso.responsable:
+        return {*PERMISOS, "delegar"}
+    if acceso.tipo.region_id != region_id or not isinstance(acceso.tipo.permisos, list):
+        raise PermissionDenied
+    return set(PERMISOS).intersection(acceso.tipo.permisos)
+
+
+def autorizar(usuario, region_id, *requeridos):
+    if not set(requeridos) <= permisos(usuario, region_id):
+        raise PermissionDenied
+
+
+def casa_visible(usuario, casa_id, *requeridos):
+    casa = get_object_or_404(Organizacion, pk=casa_id)
+    autorizar(usuario, casa.region_id, "observar", *requeridos)
+    if not casa.esta_vigente and not usuario.is_superuser:
+        raise PermissionDenied
+    return casa
+
+
+def comparar(usuario, region_id, ids, desde, hasta, moneda):
+    autorizar(usuario, region_id, "comparar", "finanzas", "reportes")
+    ids = set(ids)
+    casas = Organizacion.objects.filter(Organizacion.q_vigente(), region_id=region_id, pk__in=ids)
+    if len(casas) != len(ids) or moneda not in ("USD", "VES") or desde > hasta:
+        raise PermissionDenied
+    return {c.pk: estado_ingresos_egresos(c, desde, hasta, None, moneda) for c in casas}
+
+
+@transaction.atomic
+def vincular(membresia, concepto_id, partida_id):
+    membresia.refresh_from_db()
+    casa = membresia.organizacion
+    if not membresia.tiene_permiso("administrar") or not casa.esta_vigente or not casa.region_id or not casa.region.activa:
+        raise PermissionDenied
+    concepto = get_object_or_404(Concepto.objects.select_for_update(), pk=concepto_id, organizacion=casa)
+    partida = get_object_or_404(PartidaRegional.objects.select_for_update(), pk=partida_id, region=casa.region, activa=True)
+    return VinculoConcepto.objects.create(concepto=concepto, partida=partida)

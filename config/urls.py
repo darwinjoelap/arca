@@ -5,8 +5,11 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from core import views as core_views
+from regiones.views import asociar
 
 urlpatterns = [
+    path("regional/", include("regiones.urls")),
+    path("organizacion/catalogo/<int:concepto_id>/<int:partida_id>/", asociar),
     path("salud/", core_views.salud, name="salud"),
     # Servido en la raíz (no bajo /static/) para que el scope por defecto
     # del service worker cubra todo el sitio.

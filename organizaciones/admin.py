@@ -1,8 +1,6 @@
 """Panel de plataforma (/admin/), solo para el superadmin.
 
-Aquí se dan de alta las organizaciones, se nombra o traspasa al director y se
-decide `director_ve_cuentas_personales`. El director administra el resto
-desde /organizacion/configuracion/.
+La asignación inicial de región es explícita. Las altas se gestionan en plataforma.
 """
 
 from django.contrib import admin, messages
@@ -10,22 +8,8 @@ from django.contrib import admin, messages
 from core.auditoria import registrar
 from core.models import RegistroAuditoria
 
-from .models import Ejercicio, Membresia, Organizacion, TipoMiembro
+from .models import Organizacion
 from .services import slug_disponible
-
-
-class MembresiaInline(admin.TabularInline):
-    model = Membresia
-    extra = 0
-    fields = ["user", "nombre_visible", "es_dueno", "es_administrador", "tipo", "activa"]
-    autocomplete_fields = ["user"]
-
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        # El tipo se limita a los de la organización que se está editando.
-        if db_field.name == "tipo":
-            organizacion_id = request.resolver_match.kwargs.get("object_id")
-            kwargs["queryset"] = TipoMiembro.objects.filter(organizacion_id=organizacion_id or 0)
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(Organizacion)
@@ -35,9 +19,15 @@ class OrganizacionAdmin(admin.ModelAdmin):
     list_filter = ["activa", "director_ve_cuentas_personales"]
     search_fields = ["nombre", "slug", "rif"]
     readonly_fields = ["creada_en"]
-    inlines = [MembresiaInline]
+
+    def get_readonly_fields(self, request, obj=None):
+        return ["creada_en", "region"] if obj and obj.region_id else ["creada_en"]
+
+    def has_add_permission(self, request):
+        return False
+
     fieldsets = [
-        (None, {"fields": ["nombre", "slug", "activa", "creada_en"]}),
+        (None, {"fields": ["nombre", "slug", "activa", "creada_en", "region"]}),
         ("Decisiones de plataforma", {
             "fields": ["director_ve_cuentas_personales"],
             "description": "Lo decide el superadmin, no la organización. El miembro ve en su cuenta "
@@ -88,24 +78,3 @@ class OrganizacionAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         # Una organización no se borra: se desactiva. Así no se pierde su historia.
         return False
-
-
-@admin.register(Membresia)
-class MembresiaAdmin(admin.ModelAdmin):
-    list_display = ["user", "organizacion", "rol_visible", "activa"]
-    list_filter = ["organizacion", "es_dueno", "es_administrador", "activa"]
-    search_fields = ["user__username", "nombre_visible", "organizacion__nombre"]
-    autocomplete_fields = ["user", "organizacion"]
-
-
-@admin.register(TipoMiembro)
-class TipoMiembroAdmin(admin.ModelAdmin):
-    list_display = ["nombre", "organizacion", "activo"]
-    list_filter = ["organizacion", "activo"]
-    search_fields = ["nombre"]
-
-
-@admin.register(Ejercicio)
-class EjercicioAdmin(admin.ModelAdmin):
-    list_display = ["nombre", "organizacion", "fecha_inicio", "fecha_fin", "activo", "cerrado"]
-    list_filter = ["organizacion", "activo", "cerrado"]

@@ -3,7 +3,7 @@ import types
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from .models import RegistroAuditoria, Usuario
+from .models import Usuario
 
 
 def _solo_superusuario(self, request):
@@ -23,23 +23,15 @@ admin.site.index_title = "Panel de plataforma"
 class UsuarioAdmin(DjangoUserAdmin):
     list_display = ["username", "organizacion_cuenta", "first_name", "is_active", "is_superuser", "debe_cambiar_clave"]
     list_filter = ["organizacion_cuenta", "is_superuser", "is_active"]
-    fieldsets = DjangoUserAdmin.fieldsets + (
-        ("Arca", {"fields": ["organizacion_cuenta", "telefono", "debe_cambiar_clave"]}),
-    )
+    fieldsets = ((None, {"fields": ("username", "password", "is_active", "debe_cambiar_clave")}),)
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(is_superuser=True, organizacion_cuenta=None)
 
-@admin.register(RegistroAuditoria)
-class RegistroAuditoriaAdmin(admin.ModelAdmin):
-    list_display = ["fecha", "organizacion", "usuario", "accion", "modelo", "objeto_id"]
-    list_filter = ["accion", "organizacion"]
-    search_fields = ["modelo", "objeto_id", "descripcion"]
-    date_hierarchy = "fecha"
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.is_staff = obj.is_superuser = True
+        super().save_model(request, obj, form, change)
 
     def has_delete_permission(self, request, obj=None):
         return False

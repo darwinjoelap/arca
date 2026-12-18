@@ -147,7 +147,7 @@ class EntrarPrincipal(auth_views.LoginView):
     redirect_authenticated_user = True
 
     def dispatch(self, request, *args, **kwargs):
-        slug = request.COOKIES.get(COOKIE_ORGANIZACION)
+        slug = None if getattr(request, "origen", "").endswith("arcadeo.app") else request.COOKIES.get(COOKIE_ORGANIZACION)
         if (request.method == "GET" and slug and "plataforma" not in request.GET
                 and not request.user.is_authenticated and Organizacion.objects.filter(slug=slug).exists()):
             return redirect("entrada_organizacion", slug=slug)
@@ -204,7 +204,7 @@ def manifest_organizacion(request, slug):
                                  ("icon-maskable-192", "192x192", "maskable"), ("icon-maskable-512", "512x512", "maskable"))
     ]
     datos = {
-        "id": f"/{slug}/", "name": f"Arca · {organizacion.nombre}", "short_name": "Arca",
+        "id": f"/{slug}/", "name": f"ARCADEO · {organizacion.nombre}", "short_name": organizacion.nombre[:24],
         "description": f"Ingresos, egresos e inventario de {organizacion.nombre}",
         "start_url": f"/{slug}/", "scope": "/", "display": "standalone",
         "background_color": "#f6f3ec", "theme_color": "#1c1b1a", "orientation": "portrait-primary",
@@ -224,7 +224,7 @@ def ir_a_organizacion(request):
     slug = partes[0] if partes else ""
     if slug and Organizacion.objects.filter(slug=slug).exists():
         return redirect("entrada_organizacion", slug=slug)
-    messages.error(request, "No existe una organización con ese enlace. Pídeselo a tu director: es lo que va después de arca.up.railway.app/")
+    messages.error(request, "No existe una organización con ese enlace. Pídeselo a tu director")
     return redirect(f"{reverse('login')}?plataforma")
 
 
