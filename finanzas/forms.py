@@ -43,7 +43,7 @@ class CuentaForm(_EstiloBootstrapMixin, forms.ModelForm):
             self.instance.organizacion = organizacion
         self.fields["caja"].queryset = Caja.objects.filter(organizacion=organizacion)
         self.fields["saldo_inicial"].widget.attrs.update({"step": "0.01", "inputmode": "decimal"})
-        if self.instance.pk and self.instance.movimientos.exists():
+        if self.instance.pk and (self.instance.movimientos.exists() or self.instance.eventotransferencia_set.exists()):
             # Con movimientos, la moneda y la caja quedan fijas.
             self.fields["moneda"].disabled = True
             self.fields["caja"].disabled = True

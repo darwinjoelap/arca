@@ -408,3 +408,148 @@ class JerarquiaTests(TestCase):
         self.assertContains(self.client.get(ruta, **CENTRO), "Catálogo de partidas")
         self.assertEqual(self.client.get(self.url(self.a), **CENTRO).status_code, 403)
         self.assertEqual(self.client.get(f"/regional/{self.r.pk}/usuarios/", **CENTRO).status_code, 403)
+
+    def datos_analisis(self):
+        from cambio.models import TasaCambio
+        from finanzas.models import Cuenta
+        tasa = TasaCambio.objects.create(fecha=date(2025, 1, 1), valor=10, fuente="manual")
+        for casa, monto, tipo in [(self.a, 10, "egreso"), (self.b, 30, "ingreso")]:
+            caja = Caja.objects.create(organizacion=casa, nombre="Principal")
+            cuenta = Cuenta.objects.create(organizacion=casa, caja=caja, nombre="Banco", moneda="USD",
+                                           saldo_inicial=100)
+            ej = Ejercicio.objects.create(organizacion=casa, nombre="2025", fecha_inicio=date(2025, 1, 1),
+                                          fecha_fin=date(2025, 12, 31))
+            for n in (1, 2, 3):
+                Movimiento.objects.create(organizacion=casa, caja=caja, cuenta=cuenta, ejercicio=ej, tasa=tasa,
+                    concepto=self.concepto if casa == self.a else None, descripcion="Prueba", numero_vale=n, monto=monto,
+                    fecha=date(2025, n, 1), tipo=tipo, registrado_por=self.director.user)
+            if casa == self.a:
+                plan = Presupuesto.objects.create(organizacion=casa, caja=caja, ejercicio=ej, moneda="USD",
+                                                  estado="aprobado", aprobado_por=self.director.user)
+                PartidaPresupuestaria.objects.create(organizacion=casa, presupuesto=plan,
+                                                      concepto=self.concepto, monto_mensual=8)
+        vincular(self.director, self.concepto.pk, self.partida.pk, date(2025, 2, 1))
+
+    def consultar(self, salida="", **kwargs):
+        datos = {"region": self.r.pk, "periodo": "trimestre", "desde": "2025-01-01", **kwargs}
+        return self.client.get("/regional/analisis/" + salida, datos, **CENTRO)
+
+    def test_consolidado_y_subconjuntos(self):
+        self.datos_analisis()
+        r = self.consultar(casa=[self.a.pk, self.b.pk, self.a.pk])
+        self.assertEqual(r.context["rep"].filas[-1].celdas[1:], [90, 30, 60, 260])
+        self.assertEqual(self.consultar(casa=self.a.pk, moneda="VES").context["rep"].filas[-1].celdas[2], 300)
+        self.assertEqual(len(self.consultar(informe="mensual").context["rep"].filas), 6)
+
+    def test_conciliacion_regional(self):
+        self.datos_analisis()
+        for filtro, monto in [(0, 10), (self.partida.pk, 20)]:
+            r = self.consultar(partida=filtro, concepto=self.concepto.pk, informe="ejecucion")
+            self.assertEqual(r.context["rep"].filas[0].celdas[3:6], [monto*8/10, monto, monto*2/10])
+        self.assertContains(self.consultar(informe="alertas"), "Exceso de gasto")
+
+    def test_periodos_regionales(self):
+        self.datos_analisis()
+        for modo, total in [("mes", 10), ("anio", 30), ("rango", 20)]:
+            r = self.consultar(periodo=modo, hasta="2025-02-28")
+            self.assertEqual(r.context["rep"].filas[-1].celdas[2], total)
+        self.assertEqual(self.consultar(periodo="ejercicio", ejercicio="2025-01-01/2025-12-31").status_code, 200)
+        self.assertEqual(self.consultar(periodo="ejercicio", ejercicio="2024-01-01/2025-12-31").status_code, 400)
+
+    def test_aislamiento_consolidado(self):
+        for kw in ({"region": self.s.pk}, {"casa": [self.a.pk, self.c.pk]}, {"concepto": 999999}):
+            self.assertEqual(self.consultar(**kw).status_code, 403)
+        self.client.force_login(self.lector)
+        self.tipo.permisos = ["observar", "finanzas", "estadisticas", "comparar", "reportes", "pdf"]
+        self.tipo.save()
+        self.assertEqual(self.consultar("pdf/").status_code, 200)
+        self.assertEqual(self.consultar("excel/").status_code, 403)
+        for informe in ["ejecucion", "movimientos", "alertas", "anticipos"]:
+            self.assertEqual(self.consultar(informe=informe).status_code, 403)
+        self.acceso.activo = False
+        self.acceso.save()
+        self.assertEqual(self.consultar("pdf/").status_code, 403)
+
+    def test_inactiva_consolidado(self):
+        self.datos_analisis()
+        self.b.activa = False
+        self.b.save()
+        self.assertEqual(self.consultar().context["rep"].filas[-1].celdas[1], 0)
+        self.assertEqual(self.consultar(casa=self.b.pk).status_code, 403)
+        self.client.force_login(self.admin)
+        r = self.client.get("/regional/analisis/", {"region": self.r.pk, "estado": "todas",
+            "desde": "2025-01-01", "hasta": "2025-03-31"}, **ADMIN)
+        self.assertEqual(r.context["rep"].filas[-1].celdas[1:], [90, 30, 60, 70])
+
+    def test_descargas_consolidadas(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        self.datos_analisis()
+        self.a.nombre = "=1+1"
+        self.a.save()
+        libro = load_workbook(BytesIO(self.consultar("excel/").content))
+        self.assertFalse(any(c.data_type == "f" for fila in libro.active for c in fila))
+        self.assertEqual(libro.active["D8"].value, 60)
+        self.assertTrue(self.consultar("pdf/", informe="ejecucion").content.startswith(b"%PDF"))
+
+    def test_alertas_catalogo_y_anticipo(self):
+        from finanzas.models import Anticipo
+        self.datos_analisis()
+        m = Movimiento.objects.filter(organizacion=self.a).first()
+        Anticipo.objects.create(organizacion=self.a, cuenta=m.cuenta, monto=m.monto, entrega=m, tercero="Persona de prueba",
+                                entregado_por=self.director.user, motivo="Prueba")
+        r = self.consultar(informe="alertas")
+        self.assertContains(r, "Sin asociación al cierre")
+        self.assertContains(r, "Anticipos pendientes")
+        self.assertContains(r, "Análisis financiero")
+        self.assertEqual(len(self.consultar(informe="anticipos").context["rep"].filas), 1)
+
+    def test_cambio_intermensual_y_detalle(self):
+        self.datos_analisis()
+        r = self.consultar(informe="comparacion")
+        self.assertEqual(len(r.context["rep"].filas), 4)
+        self.assertEqual(r.context["rep"].filas[0].celdas[-1], 0)
+        r = self.consultar(informe="movimientos", partida=self.partida.pk)
+        self.assertEqual(len(r.context["rep"].filas), 2)
+        self.assertEqual(self.client.post("/regional/analisis/", **CENTRO).status_code, 405)
+
+    def test_cambio_intramensual_no_prorratea(self):
+        self.datos_analisis()
+        otra = PartidaRegional.objects.create(region=self.r, nombre="Otra", tipo="egreso", moneda="USD")
+        vincular(self.director, self.concepto.pk, otra.pk, date(2025, 3, 15))
+        r = self.consultar(informe="ejecucion", casa=self.a.pk)
+        self.assertContains(r, "Cambio intramensual")
+        self.assertEqual(r.context["rep"].filas[-1].celdas[3:], [24, 30, None, None])
+
+    def test_coste_consulta_regional(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.datos_analisis()
+        self.consultar()
+        with CaptureQueriesContext(connection) as una:
+            self.consultar(casa=self.a.pk)
+        with CaptureQueriesContext(connection) as varias:
+            self.consultar()
+        self.assertLessEqual(len(varias), len(una))
+
+    def test_denegar_formato_y_host(self):
+        self.client.force_login(self.lector)
+        self.tipo.permisos = ["observar", "finanzas", "estadisticas", "comparar", "reportes", "excel"]
+        self.tipo.save()
+        self.assertEqual(self.consultar("pdf/").status_code, 403)
+        self.assertEqual(self.consultar("excel/").status_code, 200)
+        self.assertEqual(self.client.get("/regional/analisis/", {"region": self.r.pk}, **ADMIN).status_code, 403)
+        for permiso in ("comparar", "estadisticas", "observar", "finanzas", "reportes"):
+            self.tipo.permisos.remove(permiso)
+            self.tipo.save()
+            self.assertEqual(self.consultar("excel/").status_code, 403)
+            self.tipo.permisos.append(permiso)
+
+    def test_intervalos_libres_y_grafico(self):
+        self.datos_analisis()
+        filtros = dict(informe="intervalos", otro_desde="2025-01-01", otro_hasta="2025-01-31")
+        r = self.consultar(**filtros)
+        self.assertEqual(r.context["rep"].filas[-1].celdas[1:], [30, 10, 20, 90, 30, 60, 40])
+        self.assertTrue(self.consultar("pdf/", **filtros).content.startswith(b"%PDF"))
+        self.assertContains(self.consultar(informe="mensual"), "2025-01")
+        self.assertEqual(self.consultar(otro_desde="2025-02-01", otro_hasta="2025-01-01").status_code, 400)

@@ -2,7 +2,22 @@
 
 Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la siguiente.
 
-## Día 3 de ARCADEO · 18 de diciembre de 2026
+## Cierre del día 4 · ARCA · 18 de diciembre de 2026
+
+- Referencia repetida de 284 pruebas. Suite final de 298 pruebas aprobadas en 34,557 s sobre PostgreSQL 18 temporal. Incluye dos confirmaciones concurrentes con conexiones independientes, una sola acreditación, USD y VES, ejercicios cerrados, devolución, reversión, cortes mensuales, selección parcial, permisos, históricos y comparación libre.
+- Nueva migración finanzas.0005_transferencia_eventotransferencia_and_more, solo estructuras nuevas. Aplicada desde cero. Sin cambios de modelos pendientes. Dependencias y check correctos. Persisten security.W005 y security.W021 en check --deploy, un chequeo silenciado previamente, aviso staticfiles y prueba BCV sin red.
+- /libro/transferencias/ desde Traslados para director y administrador local. Eventos separados con bitácora, cuenta destino elegida en la recepción, rechazo sin acreditar y devolución confirmada en origen. La reversión genera un envío inverso completo. Saldo local, arqueos, libro de cuenta y fondos regionales incorporan eventos. No se cambiaron movimientos anteriores.
+- /regional/analisis/ incluye estado de casas para usuarios autorizados, transferencias al corte, alertas, gráfico mensual y dos intervalos libres con PDF y Excel. Sin reactivar el observador suspendido. Las capturas anteriores corresponden al primer corte. Queda validación interactiva del cierre, escala y administración A-63 a A-65. Sin despliegue.
+
+## Primer corte del día 4 de ARCA · 18 de diciembre de 2026
+
+- Punto de recuperación local del día 3 en 8f478cf. Línea base de 273 pruebas. Al cierre, 284 aprobadas en 30,376 s con PostgreSQL 18 temporal. Dependencias correctas, migración desde cero, check, migrate --check y makemigrations --check --dry-run correctos. Sin migraciones nuevas.
+- Persisten security.W005 y security.W021 en check --deploy, un chequeo silenciado por la configuración, aviso de staticfiles ausente y mensaje BCV sin red en pruebas. En Windows Git avisa de normalización CRLF a LF. No se alteró el despliegue.
+- /regional/analisis/ con región explícita, estado por casa, gráfico de ingresos y egresos, meses, diferencias mensuales, conceptos, ejecución por partida, anticipos, alertas y detalle según permisos. PDF y Excel por informe. Se comprobó que dos casas no aumentan el número de consultas frente a una en el caso de prueba.
+- [Capturas de Chrome](capturas-dia4/) sobre HTML del cliente de pruebas Django, recursos locales y datos ficticios, con marco de 390 px para móvil. Falta navegación interactiva integral, carga a escala y paginación del detalle.
+- Las decisiones que estaban pendientes en este corte se resolvieron en A-59 a A-65.
+
+## Día 3 de ARCA · 18 de diciembre de 2026
 
 - [x] Recuperación local del día 2 en dd7a4f9. Línea base de 259 pruebas en PostgreSQL 18 aislado. Resultado final de 273 aprobadas en 15,782 s, 14 nuevas, cero fallos. Migración regiones.0002 aplicada en aislamiento y sin cambios pendientes. Persisten W005, W021, auth.W004 silenciada y el aviso de staticfiles local.
 - [x] Panel por región con casas vigentes e inactivas, usuarios, flujos, saldo nativo y anticipos. Las consultas se agrupan por casa. El directorio conserva filtros y muestra nueve casas por página. El resumen financiero excluye casas inactivas.
@@ -13,7 +28,7 @@ Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la
 - [ ] Día 4. Completar conciliación de partidas, ejecución consolidada, comparaciones, tendencias, alertas y exportaciones entre casas. La clasificación temporal está disponible como servicio. No se muestran resultados simulados.
 - [ ] Continuar pruebas de autenticación real, flujos de credenciales y adopción local en navegador. Las capturas usan sesión de prueba y no validan DNS o TLS.
 
-## Día 2 de ARCADEO · 18 de diciembre de 2026
+## Día 2 de ARCA · 18 de diciembre de 2026
 
 - [x] Punto de recuperación local 6a5c697. La línea base volvió a aprobar 234 pruebas en PostgreSQL 18.
 - [x] Resultado final en PostgreSQL 18 aislado, 259 aprobadas (234 existentes y 25 nuevas) en 15,279 s. Se comprobó que una asociación regional no cambia la partida ni el estado de un presupuesto aprobado. Sin migraciones pendientes. En la primera ejecución ampliada se corrigió la prueba de auditoría para distinguir el evento global de login de las consultas observadoras.

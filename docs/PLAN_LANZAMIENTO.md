@@ -26,8 +26,18 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 
 ## Día 4 — Supervisión, comparaciones y reportes consolidados
 
-- [ ] Conciliar totales, ejecución, partidas comunes, ejercicios, históricos, alertas y tendencias.
-- [ ] Probar USD y VES sin duplicar casas, traslados ni saldos. Verificar PDF y Excel consolidados.
+- [x] Conciliar totales, ejecución, partidas comunes, ejercicios, históricos, alertas y tendencias.
+- [x] Verificar moneda, selección duplicada y exportación PDF y Excel del consolidado.
+- [ ] Ampliar pruebas de traslados locales, fondos y gráficos de tendencias.
+
+### Administración y continuidad del historial
+
+- [x] Día 4. Transferencias en la misma moneda, tránsito, reversión completa, históricos autorizados, alertas, comparación libre y gráfico mensual. Repetir validación visual interactiva antes de publicar.
+- [ ] Día 5. Separar administración del observador. Capacidades sensibles exclusivas del responsable en su región, sin delegación implícita. Crear casa con datos básicos, estado, región resuelta en servidor, validación de slug único y reservado, director único y acceso inicial con cambio obligatorio. Reutilizar crear_organizacion y verificar configuración inicial. Ejemplo de host futuro arenales.arcadeo.app, sin alta DNS individual tras validar comodín y TLS.
+- [ ] Día 5. Edición de datos, asignación y recuperación de acceso del director, suspensión y reactivación regional. Distinguir bloqueo regional, restricción impuesta por plataforma y vencimiento. Probar dos regiones, tareas simultáneas y revocación.
+- [ ] Día 5. Diseñar eliminación para plataforma y responsable de la región. Mostrar resumen de registros e impacto en reportes, transferencias pendientes y liquidadas, miembros, cuentas personales y relaciones externas. Bloquear ante dependencias sin resolución aprobada. Verificar copia y ensayo de restauración antes de confirmar por nombre o frase. Registrar actor, fecha, identificador y resultado en registro privado sin secretos. Sin borrado de registros reales.
+- [ ] Fase posterior acordada. Traslado de miembro dentro de la región según A-65, con fecha, conciliación y revocación del acceso previo. Diseñar cierre y nueva cuenta personal o traslado de fondos con historial, saldo final, destino, idempotencia y reglas distintas del flujo institucional.
+- [ ] Validar grandes volúmenes, paginar bandeja y detalle, y definir gestión de incidencias si una cuenta o casa queda suspendida en tránsito. Probar cambio regional con operaciones vinculadas antes de permitir reasignaciones.
 
 ## Día 5 — Consola administrativa y configuración de dominios
 

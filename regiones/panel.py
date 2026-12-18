@@ -62,6 +62,8 @@ def indicadores(casas, desde, hasta, moneda, permisos):
             tr = Traslado.objects.filter(organizacion__in=casas, estado="confirmado").aggregate(
                 i=Sum("monto_destino", filter=Q(cuenta_destino__in=cuentas), default=0),
                 e=Sum("monto_origen", filter=Q(cuenta_origen__in=cuentas), default=0))
+            from finanzas.transferencias import asientos
+            saldo += asientos().filter(cuenta__in=cuentas).aggregate(s=Sum("neto", default=0))["s"]
             datos["saldo"] = saldo + neto["i"] - neto["e"] + tr["i"] - tr["e"]
     if "anticipos_cuotas" in permisos:
         pendientes = Anticipo.objects.filter(organizacion__in=casas, estado="pendiente").order_by()

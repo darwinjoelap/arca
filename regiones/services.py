@@ -74,13 +74,19 @@ def vincular(membresia, concepto_id, partida_id, desde=None):
     return VinculoConcepto.objects.create(concepto=concepto, partida=partida, **datos)
 
 
-def clasificar(movimientos, casa):
+def clasificar(movimientos, casa=None, *, casas=None, region=None):
     """Una clasificación por fecha, sin joins que multipliquen importes."""
     from django.db.models import OuterRef, Subquery
 
+    if casa is not None:
+        movimientos = movimientos.filter(organizacion=casa)
+        region_id = casa.region_id
+    else:
+        region_id = region.pk
+        movimientos = movimientos.filter(organizacion__in=casas, organizacion__region_id=region_id)
     eventos = VinculoConcepto.objects.filter(
-        concepto_id=OuterRef("concepto_id"), concepto__organizacion=casa,
-        partida__region_id=casa.region_id, desde__lte=OuterRef("fecha"),
+        concepto_id=OuterRef("concepto_id"), concepto__organizacion_id=OuterRef("organizacion_id"),
+        partida__region_id=region_id, desde__lte=OuterRef("fecha"),
     ).order_by("-desde")
-    return movimientos.filter(organizacion=casa).annotate(
+    return movimientos.annotate(
         partida_regional=Subquery(eventos.values("partida_id")[:1]))

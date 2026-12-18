@@ -11,7 +11,7 @@ No hay tablas de saldos: se calculan sumando movimientos (finanzas/services.py).
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -75,13 +75,19 @@ class Cuenta(ModeloDeOrganizacion):
             raise ValidationError({"caja": "Esa caja es de otra organización."})
         if self.pk:
             anterior = Cuenta.objects.filter(pk=self.pk).values("moneda", "caja_id").first()
-            if anterior and self.movimientos.exists():
+            if anterior and (self.movimientos.exists() or self.eventotransferencia_set.exists()):
                 if anterior["moneda"] != self.moneda:
                     raise ValidationError({"moneda": "La cuenta ya tiene movimientos: no se puede cambiar su moneda."})
                 if anterior["caja_id"] != self.caja_id:
                     raise ValidationError({"caja": "La cuenta ya tiene movimientos: no se puede mover de caja."})
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        if self.pk and not self._state.adding:
+            anterior = Cuenta.objects.select_for_update().get(pk=self.pk)
+            if (anterior.moneda, anterior.caja_id, anterior.organizacion_id) != (
+                    self.moneda, self.caja_id, self.organizacion_id) and self.eventotransferencia_set.exists():
+                raise ValidationError("Cuenta con transferencias. Conserve la casa, la caja y la moneda.")
         if self.caja_id and self.caja.organizacion_id != self.organizacion_id:
             raise ValidationError("La caja es de otra organización.")
         super().save(*args, **kwargs)
@@ -561,3 +567,58 @@ class Anticipo(ModeloDeOrganizacion):
                 self.miembro_id and self.miembro.organizacion_id != self.organizacion_id):
             raise ValidationError("El anticipo mezcla datos de dos organizaciones.")
         super().save(*args, **kwargs)
+
+
+class RegistroTransferencia(models.Model):
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("El historial de transferencias no se edita.")
+        kwargs["force_insert"] = True
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("El historial de transferencias se conserva.")
+
+
+class Transferencia(RegistroTransferencia):
+    """Orden institucional. La recepción determina la cuenta local de destino."""
+    uuid_cliente = models.UUIDField(unique=True)
+    region = models.ForeignKey("regiones.Region", on_delete=models.PROTECT)
+    origen = models.ForeignKey("organizaciones.Organizacion", on_delete=models.PROTECT, related_name="envios")
+    destino = models.ForeignKey("organizaciones.Organizacion", on_delete=models.PROTECT, related_name="entradas")
+    monto = models.DecimalField(max_digits=18, decimal_places=4)
+    moneda = models.CharField(max_length=3)
+    referencia = models.CharField(max_length=120)
+    revierte = models.OneToOneField("self", blank=True, null=True, on_delete=models.PROTECT, related_name="reversion")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(monto__gt=0, moneda__in=["USD", "VES"]) &
+                                   ~Q(origen=models.F("destino")), name="transferencia_valida"),
+        ]
+
+
+class EventoTransferencia(RegistroTransferencia):
+    transferencia = models.ForeignKey(Transferencia, on_delete=models.PROTECT, related_name="eventos")
+    tipo = models.CharField(max_length=12, choices=[("enviada", "Pendiente de recepción"),
+        ("recibida", "Recibida"), ("rechazada", "Rechazada"), ("devuelta", "Devuelta")])
+    cuenta = models.ForeignKey(Cuenta, on_delete=models.PROTECT, null=True)
+    ejercicio = models.ForeignKey("organizaciones.Ejercicio", on_delete=models.PROTECT)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    fecha = models.DateField()
+    registrado = models.DateTimeField(auto_now_add=True)
+    motivo = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["transferencia", "tipo"], name="evento_transferencia_unico"),
+            models.UniqueConstraint(fields=["transferencia"], condition=Q(tipo__in=["recibida", "rechazada"]),
+                                    name="respuesta_transferencia_unica"),
+            models.CheckConstraint(condition=Q(tipo="rechazada", cuenta=None) |
+                Q(tipo__in=["enviada", "recibida", "devuelta"], cuenta__isnull=False),
+                name="evento_transferencia_cuenta"),
+        ]

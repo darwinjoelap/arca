@@ -2,7 +2,7 @@
 
 ## Arquitectura y decisiones
 
-Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-58 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
+Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-65 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
 
 Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve identidad, permisos y bitácora. organizaciones administra membresías, ejercicios y plataforma. finanzas concentra el libro y los traslados. presupuestos, reportes, inventario y personal mantienen sus propias reglas. cambio administra tasas y sync recibe movimientos con o sin conexión. Mantener las reglas en servicios compartidos por las distintas vías de entrada.
 
@@ -29,6 +29,12 @@ Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve ident
 - Reutilizar Bootstrap, iconos, tipografías y recursos estáticos locales. Revisar el centro en tres tamaños con datos de prueba aislados.
 - Filtrar por permisos antes de agregar. Separar flujos del intervalo en moneda convertida y saldos actuales de cuentas en moneda original. Mantener consultas agrupadas y comprobar el coste al agregar casas.
 - En móvil usar fichas etiquetadas para los movimientos. No agregar botones operativos al observador. Los enlaces de descarga exigen autorización independiente por formato.
+
+## Análisis financiero regional
+
+ARCA es el producto y arcadeo.app es el dominio. Mantener una sola proyección Reporte para pantalla y descargas. Comprobar permisos por sección y formato, vigencias históricas, importes congelados, cobertura presupuestaria por caja y conciliación con subconjuntos. Aplicar A-59 a A-65. Región es un ámbito administrativo sin límites geográficos rígidos. Venezuela usa USD, VES y BCV. Para inactivas admitir consulta histórica autorizada en Análisis, sin operaciones ni saldos actuales. Separar la futura administración de casas del observador y de los bloqueos de plataforma.
+
+Usar finanzas/transferencias.py para órdenes institucionales en igual moneda. Solo el destino confirma su cuenta. El rechazo no devuelve fondos. Conservar los eventos, conciliar tránsito al corte y probar concurrencia, ejercicios cerrados y subconjuntos. No reutilizar el flujo para cuentas personales. La eliminación definitiva y el traslado de miembros requieren los controles de A-64 y A-65 y siguen pendientes.
 
 ## Validación local
 

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Transferencias entre casas · ARCA{% endblock %}
+{% block titulo_topbar %}Transferencias entre casas{% endblock %}
+{% block contenido %}
+<h1 class="h3">Transferencias entre casas</h1>
+<p>El envío debita la cuenta de origen. La casa destinataria elige su cuenta al confirmar la recepción en la misma moneda.</p>
+<form method="post" class="card p-3 mb-4">{% csrf_token %}
+<input type="hidden" name="identificador" value="{{ uid }}">
+<div class="row g-3">
+<label class="col-md-6">Origen · {{ casa.nombre }}<select class="form-select" name="cuenta" required><option value="">Seleccione una cuenta</option>{% for c in bancos %}<option value="{{ c.pk }}">{{ c.caja.nombre }} · {{ c }}</option>{% endfor %}</select></label>
+<label class="col-md-6">Casa de destino<select class="form-select" name="destino" required><option value="">Seleccione una casa</option>{% for c in destinos %}<option value="{{ c.pk }}">{{ c.nombre }} · {{ c.slug }}</option>{% endfor %}</select></label>
+<label class="col-md-3">Importe<input class="form-control" name="monto" type="number" min="0.0001" step="0.0001" required></label>
+<label class="col-md-3">Fecha<input class="form-control" type="date" name="fecha" value="{{ hoy|date:'Y-m-d' }}" required></label>
+<label class="col-md-6">Referencia<input class="form-control" name="motivo" maxlength="120" required></label>
+</div><button class="btn btn-arca-primary mt-3 align-self-start" name="accion" value="enviar">Registrar envío y debitar</button>
+</form>
+<h2 class="h5">Historial</h2>
+{% for t in operaciones %}
+<article class="card p-3 mb-3">
+<h3 class="h6">{{ t.origen.nombre }} → {{ t.destino.nombre }} · {{ t.monto }} {{ t.moneda }} · {{ t.ultimo.get_tipo_display }}</h3>
+<div class="text-break">{{ t.referencia }} · {{ t.uuid_cliente }}</div>
+{% if t.revierte_id %}<p>Reversión de {{ t.revierte.uuid_cliente }}</p>{% endif %}
+{% if t.reversion %}<p>Operación inversa {{ t.reversion.uuid_cliente }}</p>{% endif %}
+<ul>{% for e in t.historial %}<li>{{ e.fecha|date:"d/m/Y" }} · {{ e.get_tipo_display }}
+{% if e.usuario_id == user.pk or e.cuenta.organizacion_id == casa.pk %} · {{ e.usuario }} {% if e.cuenta %}· {{ e.cuenta }}{% endif %}{% endif %} {{ e.motivo }}</li>{% endfor %}</ul>
+{% if t.destino_id == casa.pk and t.ultimo.tipo == "enviada" or t.origen_id == casa.pk and t.ultimo.tipo == "rechazada" or t.destino_id == casa.pk and t.ultimo.tipo == "recibida" and not t.reversion %}
+<form method="post" class="row g-2 align-items-end">{% csrf_token %}
+<input type="hidden" name="identificador" value="{{ t.uuid_cliente }}">
+<label class="col-md-3">Fecha de operación<input class="form-control" name="fecha" type="date" required value="{{ hoy|date:'Y-m-d' }}"></label>
+<label class="col-md-4">Motivo o comprobante<input class="form-control" name="motivo" maxlength="120" {% if t.ultimo.tipo != "enviada" %}required{% endif %}></label>
+{% if t.ultimo.tipo == "enviada" %}
+<label class="col-md-5">Cuenta receptora<select class="form-select" name="cuenta"><option value="">Seleccione para recibir</option>{% for c in t.bancos %}<option value="{{ c.pk }}">{{ c.caja.nombre }} · {{ c }}</option>{% endfor %}</select></label>
+<div class="col-12"><button class="btn btn-arca-primary" name="accion" value="recibida">Confirmar recepción</button>
+<button class="btn btn-outline-danger" name="accion" value="rechazada">Rechazar con motivo</button></div>
+{% elif t.ultimo.tipo == "rechazada" %}<div class="col-md-5"><button class="btn btn-arca-primary" name="accion" value="devuelta">Confirmar fondos devueltos</button></div>
+{% else %}<div class="col-md-5"><button class="btn btn-outline-danger" name="accion" value="revertir">Enviar reversión por el importe total</button></div>{% endif %}
+</form>{% endif %}
+</article>{% empty %}<p>Sin transferencias registradas.</p>{% endfor %}
+{% endblock %}

@@ -274,6 +274,32 @@ actuales de cuentas activas de esa moneda en cajas activas. La búsqueda filtra 
 indicadores regionales. Las cuentas personales se consultan en su propia sección y sus importes no
 se suman al libro institucional. En soporte, el registro técnico de acceso no incluye el miembro consultado.
 
+## Consolidación regional de lectura · Día 4
+
+El permiso conjunto de observar, comparar, estadisticas, finanzas y reportes habilita el análisis. Cada sección sensible y cada formato comprueba su permiso adicional. Se rechaza la selección completa si alguna casa queda fuera del alcance. El observador permanece cerrado para casas suspendidas. La excepción histórica queda definida en A-62.
+
+Una fila confirmada aporta una vez su equivalente registrado en USD o VES. Los traslados locales solo afectan saldos. El resultado es ingresos menos egresos. Las cuentas y cajas activas aportan fondos actuales en moneda original. Los anticipos actuales se listan en moneda nativa y nunca se suman otra vez al flujo. No hay valoración histórica de fondos, reexpresión al cambio actual ni cálculo de diferencias cambiarias.
+
+La última vigencia aplicable en la fecha del movimiento determina su partida. Sin vínculo se conserva la fila en un grupo propio. Se usan los meses cubiertos por el intervalo y los planes aprobados en la moneda elegida, sin prorrateo. Un cambio dentro del mes deja la mensualidad en un grupo separado. Suprimir diferencias sin cobertura comparable. En un filtro de partida individual se excluye el plan ambiguo. La comparación temporal usa meses completos consecutivos del intervalo con actividad en el segundo.
+
+## Cierre del día 4 · Decisiones aprobadas
+
+**A-59 — Alcance.** Una región es un ámbito administrativo y de supervisión. Puede cubrir ciudades o países distintos, inicialmente Venezuela y el Caribe. El primer alcance monetario es Venezuela con USD, VES y BCV. No deducir países por dominio ni imponer fronteras. Las extensiones nacionales futuras requerirán sus propias reglas, sin cambios retroactivos.
+
+**A-60 — Transferencias institucionales.** Complementa A-19. Traslado conserva su alcance local. Transferencia identifica por UUID una orden entre casas distintas y vigentes de la misma región activa. Cada EventoTransferencia conserva fecha efectiva, registro, usuario y ejercicio local. Solo director o administrador local opera. El envío debita la cuenta local. El destino elige la cuenta al recibir el importe completo en igual moneda. Un rechazo motivado no acredita. El origen confirma la devolución con soporte y recupera el importe en la cuenta original. La reversión completa es un nuevo envío inverso con motivo y vínculo único, iniciado por quien recibió, sujeto a nueva recepción. No hay conversiones, diferencias de cambio, inferencia de parejas ni movimientos ordinarios ficticios.
+
+Bloquear casas por clave ordenada, región, membresía, orden al resolver, cuenta y ejercicio. Verificar fechas no futuras, orden cronológico y ejercicio abierto. Eventos y bitácora local comparten transacción. UUID único y validación del contenido del reintento. Respuesta única en base y un evento por tipo. Los asientos firmados afectan saldos, arqueos y libro de cuenta. El diario de ingresos y egresos y los presupuestos conservan su definición.
+
+**A-61 — Corte regional.** Los envíos y créditos se presentan por fecha efectiva y moneda original. La selección determina si son internos o externos al conjunto. Solo computar el lado incluido. Para el conjunto completo, tránsito final = tránsito inicial + envíos − recepciones − devoluciones. Atribuir tránsito al origen hasta recepción o devolución real. Para subconjuntos, una recepción externa no consume tránsito propio y una salida recibida fuera del conjunto deja de estar en tránsito. El informe reconstruye el estado al cierre, incluso si hoy ya se liquidó. Los saldos actuales de cuentas activas no son saldos al cierre. No sumarlos a tránsito de otra fecha.
+
+**A-62 — Inactivas.** Excepción a A-53 y A-58. Responsable y delegados autorizados consultan historia de su región desde Análisis, con estado explícito. Por defecto solo vigentes. Mantener cerrados acceso local y observador de inactivas, excluir sus fondos y anticipos actuales. La consulta no reactiva. El detalle requiere movimientos y las descargas requieren permiso por formato.
+
+**A-63 — Administración regional prevista.** El responsable administra casas de su región con capacidades sensibles explícitas separadas de los permisos delegables y del observador. Incluye alta, datos, subdominio, director único, accesos y restablecimiento, suspensión y reactivación local. Mantener usuarios y tipos regionales, catálogo y lectura autorizada financiera y personal. Suspensiones de plataforma, seguridad y suscripción prevalecen. Separar el bloqueo regional del bloqueo de plataforma antes de habilitar reactivación.
+
+**A-64 — Eliminación prevista.** Administrador general o responsable en su región. Desactivar conserva la historia. Para eliminación definitiva exigir inventario de dependencias, advertencia irreversible, confirmación reforzada, nueva comprobación de autoridad y bloqueo, respaldo recuperable y registro técnico privado. No borrar en cascada datos de terceros. Hasta aprobar política de retención y cómo conservar la conciliación histórica, bloquear eliminaciones con historia financiera, miembros, cuentas o vínculos entre organizaciones. No habilitada en el día 4.
+
+**A-65 — Traslado de miembros y cuentas personales previsto.** El responsable autorizado gestiona la fecha efectiva y una identidad sin duplicación en su región. Cerrar acceso anterior manteniendo propiedad, asignaciones, cuotas, anticipos, movimientos y membresía histórica. Registrar saldo de cierre por moneda, destino justificado y vínculo de cuentas. Apertura desde cero tras liquidación documentada o traslado personal con débito y crédito únicos conciliados. Definir tratamiento de pendientes y reglas propias antes de implementar. Nunca mezclar dinero personal con transferencias institucionales.
+
 ## Heredadas de Edumia que siguen vigentes
 
 - **D-02 (revisado)** — El valor de una tasa se puede corregir; recalcula lo no congelado.

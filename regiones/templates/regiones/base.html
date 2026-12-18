@@ -1,7 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% firstof titulo region.nombre "Supervisión" %} · ARCADEO</title>
+<title>{% firstof titulo region.nombre "Supervisión" %} · ARCA</title>
 
 <link rel="stylesheet" href="{% static 'vendor/fuentes/fuentes.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
@@ -14,10 +14,11 @@
 <body class="regional">
 <a class="visually-hidden-focusable" href="#principal">Ir al contenido</a>
 <header class="barra"><div class="ancho flex">
-<a class="marca flex" href="/regional/"><img src="{% static 'img/isotipo-claro.png' %}" alt="" width="35" height="35"> ARCADEO</a>
+<a class="marca flex" href="/regional/"><img src="{% static 'img/isotipo-claro.png' %}" alt="" width="35" height="35"> ARCA</a>
 <nav class="flex" aria-label="Principal">
 <a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}" {% if not recurso and not casa %}aria-current="page"{% endif %}><i class="bi bi-grid"></i> Panel</a>
 {% if "observar" in caps %}<a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}#directorio"><i class="bi bi-buildings"></i> Casas</a>{% endif %}
+{% if region and "observar" in caps and "estadisticas" in caps and "comparar" in caps and "reportes" in caps and "finanzas" in caps %}<a href="/regional/analisis/?region={{ region.pk }}" {% if recurso == "analisis" %}aria-current="page"{% endif %}>Análisis</a>{% endif %}
 {% if region and "catalogo" in caps %}<a href="/regional/{{ region.pk }}/catalogo/" {% if recurso == "catalogo" %}aria-current="page"{% endif %}>Catálogo</a>{% endif %}
 {% if region and "delegar" in caps %}<a href="/regional/{{ region.pk }}/usuarios/" {% if recurso == "usuarios" or recurso == "tipos" %}aria-current="page"{% endif %}>Equipo</a>{% endif %}
 {% if user.is_superuser %}<a href="/plataforma/">Plataforma</a><a href="/admin/regiones/region/">Regiones</a>{% endif %}

@@ -1,0 +1,56 @@
+{% extends "regiones/base.html" %}
+{% block principal %}
+<div class="flex justify-content-between"><h1>Análisis financiero</h1><strong>{{ region.nombre }} · {{ generado|date:"d/m/Y H:i" }}</strong></div>
+<form class="card p-3 my-3" method="get">
+<input type="hidden" name="region" value="{{ region.pk }}">
+<input type="hidden" name="informe" value="{{ rep.clave }}">
+<div class="row g-2">
+<label class="col-6 col-lg-3">Período<select class="form-select" name="periodo">{% for k,v in periodos.items %}<option value="{{ k }}" {% if modo == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label class="col-6 col-lg-3">Desde / fecha de referencia<input class="form-control" type="date" name="desde" value="{{ desde|date:'Y-m-d' }}"></label>
+<label class="col-6 col-lg-3">Hasta (personalizado)<input class="form-control" type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}"></label>
+<label class="col-6 col-lg-3">Moneda<select class="form-select" name="moneda"><option>USD</option><option {% if moneda == "VES" %}selected{% endif %}>VES</option></select></label>
+</div>
+<details class="mt-3"><summary>Casas, ejercicio, conceptos y partidas</summary>
+<div class="row g-3 mt-1">
+<div class="col-md-4">Sin selección se incluyen todas las casas del estado elegido.
+<select class="form-select" name="estado" aria-label="Estado"><option value="activa">Activas</option><option value="todas" {% if estado == "todas" %}selected{% endif %}>Todas</option><option value="inactiva" {% if estado == "inactiva" %}selected{% endif %}>Inactivas</option></select>
+<div style="max-height:10rem;overflow:auto">{% for i,c in opciones.items %}<label class="d-block"><input type="checkbox" name="casa" value="{{ i }}" {% if i in seleccion %}checked{% endif %}> {{ c.nombre }} {% if not c.esta_vigente %}· Inactiva{% endif %}</label>{% endfor %}</div></div>
+<label class="col-md-4">Ejercicio<select class="form-select" name="ejercicio">{% for a,b in fechas %}<option value="{{ a|date:'Y-m-d' }}/{{ b|date:'Y-m-d' }}" {% if desde == a and hasta == b %}selected{% endif %}>{{ a|date:"d/m/Y" }} – {{ b|date:"d/m/Y" }}</option>{% endfor %}</select></label>
+<div class="col-md-4"><label class="w-100">Concepto<select class="form-select" name="concepto"><option value="">Todos</option>{% for i,n in conceptos.items %}<option value="{{ i }}" {% if i == concepto %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label class="w-100">Partida<select class="form-select" name="partida"><option value="">Todas</option><option value="0" {% if partida == 0 %}selected{% endif %}>Sin asociación</option>{% for i,n in nombres.items %}{% if i > 0 %}<option value="{{ i }}" {% if i == partida %}selected{% endif %}>{{ n }}</option>{% endif %}{% endfor %}</select></label></div>
+</div></details>
+<details class="mt-2" {% if otro_desde %}open{% endif %}><summary>Comparar con otro intervalo</summary>
+<div class="row g-2"><label class="col-md-6">Inicio A<input class="form-control" type="date" name="otro_desde" value="{{ otro_desde|date:'Y-m-d' }}"></label>
+<label class="col-md-6">Fin A<input class="form-control" type="date" name="otro_hasta" value="{{ otro_hasta|date:'Y-m-d' }}"></label></div>
+<small>Al aplicar, abra Comparación de intervalos. El período principal corresponde a B.</small></details>
+<div class="flex mt-3"><button class="btn btn-dark">Aplicar filtros</button><a href="?region={{ region.pk }}">Restablecer</a></div>
+</form>
+{% if ids %}
+<div class="row g-2">{% for nombre,valor in tarjetas %}<div class="col-6 col-lg-3"><div class="card p-3 h-100">{{ nombre }} · {{ moneda }}<strong class="fs-4 text-break">{{ valor|floatformat:2|default:"—" }}</strong></div></div>{% endfor %}</div>
+<p class="small mt-2">Fondos actuales en moneda original, independientes de fechas y categorías.</p>
+{% endif %}
+<nav class="flex my-4" aria-label="Informes">{% for k,r in informes.items %}<a class="btn {% if k == rep.clave %}btn-dark text-white{% else %}btn-outline-dark{% endif %}" href="{% querystring informe=k %}#informe">{{ r.titulo }}</a>{% endfor %}</nav>
+<section class="card p-3 p-md-4" id="informe">
+<div class="flex justify-content-between"><h2>{{ rep.titulo }}</h2><div class="flex">
+{% if "pdf" in caps %}<a href="pdf/{% querystring %}">PDF</a>{% endif %}
+{% if "excel" in caps %}<a href="excel/{% querystring %}">Excel</a>{% endif %}</div></div>
+<p>{{ rep.subtitulo }}</p>
+{% if rep.clave == "resumen" and ids %}
+<div class="mb-3"><span style="color:#27654f">■ Ingresos</span>　<span style="color:#875f23">■ Egresos</span>
+{% for nombre,a,b,r,s in barras %}<div class="my-2">{{ nombre }}
+<div style="height:9px;background:#27654f;width:{% widthratio a escala 100 %}%"></div>
+<div style="height:9px;background:#a7803e;margin-top:3px;width:{% widthratio b escala 100 %}%"></div></div>{% endfor %}</div>
+{% endif %}
+{% if rep.clave == "mensual" and serie %}
+<div class="mb-3"><span style="color:#27654f">■ Ingresos</span>　<span style="color:#875f23">■ Egresos</span>
+{% for f in serie %}<div class="my-2">{{ f.celdas.0 }} · {{ f.celdas.1 }}
+<div style="height:8px;background:#27654f;width:{% widthratio f.celdas.2 maximo 100 %}%"></div>
+<div style="height:8px;background:#a7803e;margin-top:3px;width:{% widthratio f.celdas.3 maximo 100 %}%"></div></div>{% endfor %}</div>{% endif %}
+{% if rep.vacio %}<p>Sin registros para esta selección.</p>{% else %}
+<div class="table-responsive fichas"><table class="table align-middle"><thead><tr>{% for c in rep.columnas %}<th>{{ c.titulo }}</th>{% endfor %}</tr></thead>
+<tbody>{% for fila,celdas in rep.filas_para_plantilla %}<tr class="{% if fila.clase == 'total' %}fw-bold table-light{% endif %}">
+{% for valor,tono,col in celdas %}<td data-label="{{ col.titulo }}"><span class="etiqueta d-md-none">{{ col.titulo }}</span>{% if forloop.first and fila.enlace and "movimientos" in caps %}<a href="{% querystring casa=fila.enlace informe='movimientos' %}#informe">{{ valor }}</a>{% elif valor == None %}—{% elif col.tipo == "monto" %}{{ valor|floatformat:2 }}{% elif col.tipo == "pct" %}{{ valor|floatformat:1 }} %{% elif rep.clave == "alertas" and forloop.last %}<a href="{% querystring informe=valor %}#informe">Ver detalle</a>{% else %}{{ valor }}{% endif %}</td>{% endfor %}
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+{% for nota in rep.notas %}<div class="small text-secondary">{{ nota }}</div>{% endfor %}
+</section>
+{% endblock %}

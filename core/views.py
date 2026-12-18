@@ -204,7 +204,7 @@ def manifest_organizacion(request, slug):
                                  ("icon-maskable-192", "192x192", "maskable"), ("icon-maskable-512", "512x512", "maskable"))
     ]
     datos = {
-        "id": f"/{slug}/", "name": f"ARCADEO · {organizacion.nombre}", "short_name": organizacion.nombre[:24],
+        "id": f"/{slug}/", "name": f"ARCA · {organizacion.nombre}", "short_name": organizacion.nombre[:24],
         "description": f"Ingresos, egresos e inventario de {organizacion.nombre}",
         "start_url": f"/{slug}/", "scope": "/", "display": "standalone",
         "background_color": "#f6f3ec", "theme_color": "#1c1b1a", "orientation": "portrait-primary",

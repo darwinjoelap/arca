@@ -164,6 +164,9 @@ def _sumas_por_cuenta(organizacion, hasta=None):
         sumas[fila["cuenta_origen_id"]] = sumas.get(fila["cuenta_origen_id"], CERO) - fila["total"]
     for fila in traslados.values("cuenta_destino_id").annotate(total=Sum("monto_destino")):
         sumas[fila["cuenta_destino_id"]] = sumas.get(fila["cuenta_destino_id"], CERO) + fila["total"]
+    from .transferencias import netos
+    for pk, total in netos(Cuenta.objects.filter(organizacion=organizacion), hasta=hasta):
+        sumas[pk] = sumas.get(pk, CERO) + total
     return sumas
 
 

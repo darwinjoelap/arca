@@ -319,7 +319,8 @@ def _neto_hasta(cuenta, antes_de):
     t = Traslado.objects.filter(estado="confirmado", fecha__lt=antes_de)
     saldo -= t.filter(cuenta_origen=cuenta).aggregate(s=Sum("monto_origen"))["s"] or CERO
     saldo += t.filter(cuenta_destino=cuenta).aggregate(s=Sum("monto_destino"))["s"] or CERO
-    return saldo
+    from finanzas.transferencias import asientos
+    return saldo + asientos().filter(cuenta=cuenta, fecha__lt=antes_de).aggregate(s=Sum("neto", default=0))["s"]
 
 
 def libro_cuenta(cuenta, desde, hasta):
@@ -338,6 +339,10 @@ def libro_cuenta(cuenta, desde, hasta):
     for t in traslados.filter(cuenta_origen=cuenta):
         asientos.append((t.fecha, 1, t.pk, "T", f"Traslado a {t.cuenta_destino.caja.nombre} · {t.cuenta_destino.nombre}",
                          t.descripcion, CERO, t.monto_origen))
+    from finanzas.transferencias import asientos as eventos
+    for e in eventos().filter(cuenta=cuenta, fecha__range=(desde, hasta)).select_related("transferencia"):
+        asientos.append((e.fecha, 2, e.pk, "TR", f"Transferencia {e.tipo} · {e.transferencia.uuid_cliente}",
+                         e.transferencia.referencia, max(e.neto, CERO), max(-e.neto, CERO)))
     asientos.sort(key=lambda a: a[:3])
 
     filas = [Fila([None, None, "Saldo anterior", None, None, None, saldo], SUBTOTAL)]
