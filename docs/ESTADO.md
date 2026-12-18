@@ -16,11 +16,25 @@ Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la
 - [x] Paleta carbón / latón / marfil, logo e iconos de PWA; Bootstrap, iconos y htmx servidos desde `static/vendor/`
 - [x] 53 pruebas, incluidas las de aislamiento entre organizaciones
 
-## Pendiente de verificar en tu máquina
+## Línea base del 17 de diciembre de 2026
+
+- [x] main local limpio, GitHub y despliegues web y tareas coinciden en bd0a102. Rama local feature/arcadeo-launch.
+- [x] Python 3.13.7 en .venv. Versiones iguales a requirements.txt y pip check sin conflictos.
+- [x] PostgreSQL 18 temporal en loopback, independiente de producción. Se corrigió la inicialización local usando un archivo efímero de contraseña en lugar de --pwfile=-. Django creó y eliminó test_arca_d1. Clúster detenido al terminar.
+- [x] makemigrations --check --dry-run sin cambios. migrate desde cero y migrate --check correctos en la base aislada. No se inspeccionó el esquema de producción.
+- [x] 234 de 234 pruebas aprobadas en 30,167 s, sin errores ni omisiones. Aviso de directorio staticfiles ausente y mensaje de BCV sin red durante la suite. No acreditan el estado del cron real.
+- [x] check sin incidencias visibles, una silenciada. check --deploy con ajustes de producción y variables locales informó security.W005 y security.W021. Evaluar HSTS para subdominios y precarga tras validar HTTPS de todos los dominios.
+- [x] CI preparada en .github/workflows/validacion.yml. Pendiente primera ejecución remota.
+- [ ] Revisar 91 entradas de pip-audit -r requirements.txt --no-deps --disable-pip, con duplicados, en certifi 2026.7.22, Django 5.2.17, Pillow 11.0.0 y soupsieve 2.10. Validar aplicabilidad y compatibilidad de parches el día 2. No se actualizaron paquetes.
+- [ ] **Requiere aprobación.** A-07 y A-37 restringen el acceso financiero del soporte. finanzas/admin.py y presupuestos/admin.py permiten consulta global de solo lectura desde /admin/. Se propone retirar esa consulta y probar ambas interfaces administrativas. Sin cambios de permisos en el día 1.
+- [ ] Railway responde 200 en /salud/ sin consultar la base. En la auditoría arcadeo.app no resolvía y web no tenía dominio personalizado. Revisar la referencia fija en core/views.py y preservar los pendientes offline del origen anterior.
+
+Ver [plan de lanzamiento](PLAN_LANZAMIENTO.md). Las cifras siguientes corresponden a hitos históricos.
+
+## Hitos iniciales
 
 - [x] Pruebas contra PostgreSQL: las 53 pasan (2026-10-05).
-- [ ] Primer despliegue en Railway (no se ha hecho ninguno).
-- [ ] `git init` y primer commit: la carpeta todavía no es un repositorio.
+- [x] Git inicializado y servicios desplegados en Railway.
 
 ## Hecho — Fase 3, parte 1 (libro de caja)
 
@@ -33,8 +47,6 @@ Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la
 - [x] Traslados entre cuentas (misma moneda o cambio de divisas), solo director y administradores
 - [x] 93 pruebas en total, incluido el aislamiento del libro y de los traslados
 
-Pendiente de verificar en tu máquina: correr las 93 pruebas contra PostgreSQL (aquí, SQLite).
-
 ## Hecho — Fase 3, parte 2 (captura offline)
 
 - [x] Ingresos y egresos se pueden registrar sin conexión con la app ya abierta (como Edumia)
@@ -45,7 +57,7 @@ Pendiente de verificar en tu máquina: correr las 93 pruebas contra PostgreSQL (
 - [x] Sesión cerrada, otro usuario u otra organización en el mismo teléfono: el pendiente se conserva
 - [x] 102 pruebas en total; el flujo completo se probó además en un navegador real (cortar y devolver la red)
 
-Pendiente de verificar en tu máquina: las 102 pruebas contra PostgreSQL, y el flujo en un teléfono de verdad
+Pendiente de verificar el flujo en un teléfono de verdad
 (Android y iPhone). Aquí se probó con Chromium simulando un teléfono, sin service worker.
 
 ## Hecho — Fase 4 (presupuestos) y Fase 6 (reportes)
@@ -98,15 +110,11 @@ Pendiente de verificar en tu máquina: las 102 pruebas contra PostgreSQL, y el f
 
 ## Hecho — Preparación para producción
 
-- [x] `railway.json`: arranque, health check y reinicio; el dominio de Railway se acepta solo
+- [x] Configuración histórica, sustituida por A-51: arranque, health check y reinicio; el dominio de Railway se acepta solo
 - [x] `asegurar_superadmin`: crea la cuenta de plataforma en el primer arranque
-- [x] Respaldo diario cifrado por GitHub Actions (`despliegue/respaldo.yml`, que hay que copiar a `.github/workflows/`), 30 días
+- [x] Respaldo diario cifrado por GitHub Actions (`.github/workflows/respaldo.yml`), 30 días
 - [x] Guía paso a paso en `docs/DESPLIEGUE.md`, con restauración
 - [x] 197 pruebas en total
-
-Pendiente y es tuyo: crear el proyecto en Railway, cargar variables y secretos, y probar una restauración.
-
-Pendiente de verificar en tu máquina: `migrate` y las 197 pruebas contra PostgreSQL.
 
 ## Hecho — Fase 2 (tasa e identidad) y datos en Excel
 
@@ -123,11 +131,7 @@ Pendiente de verificar en tu máquina: `migrate` y las 197 pruebas contra Postgr
 - [x] Instalación por organización (A-50): el ícono abre en el enlace de la organización; arregla la entrada en iPhone
 - [x] 234 pruebas
 
-Pendiente y es tuyo: crear el servicio Cron en Railway (docs/DESPLIEGUE.md, sección 6) y mirar su primer log.
-**La lectura del BCV no se pudo probar contra la página real desde aquí** (sin salida a esa dirección): está
-probada contra una copia del HTML. La primera corrida real es la prueba.
-
-Pendiente de verificar en tu máquina: `pip install -r requirements.txt`, las 234 pruebas en PostgreSQL.
+Servicio tareas configurado en Railway. Falta validar en registros recientes la consulta real al BCV.
 
 ## Hecho — Railway sin «Config as Code» (A-51)
 
@@ -155,7 +159,7 @@ Pendiente de verificar en tu máquina: `pip install -r requirements.txt`, las 23
 - Recuperar la contraseña por correo: ya no se ofrece; la restablece el director (o la plataforma, la del director).
 - La pantalla de entrada lleva el nombre de la organización, pero no su logo ni sus colores.
 - Suscripción: no hay cobro, historial de pagos ni aviso automático de vencimiento; el plan es una etiqueta y lo único que limita es la fecha y el número de usuarios.
-- El flujo de respaldo no se ha ejecutado nunca contra una base real: hay que probarlo y restaurar una vez.
+- GitHub Actions registró 35 respaldos exitosos para bd0a102. Artefacto del 17 de diciembre disponible. Falta restaurar y verificar en un entorno aislado.
 
 ## Siguiente — por decidir
 

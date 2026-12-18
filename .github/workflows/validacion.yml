@@ -1,0 +1,52 @@
+name: Validación de ARCA
+on:
+  pull_request:
+  push:
+    branches: [main, feature/arcadeo-launch]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  django:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: arca_ci
+          POSTGRES_DB: arca_ci
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U arca_ci -d arca_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Instalar y comprobar dependencias
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Comprobar Django, migraciones y pruebas
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          DATABASE_URL: postgresql://arca_ci:ci_only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/arca_ci
+          ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+          DEBUG: "False"
+        run: |
+          export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(48))')"
+          python manage.py check
+          python manage.py check --deploy --settings=config.settings.production
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput
+          python manage.py migrate --check
+          python manage.py test --noinput
