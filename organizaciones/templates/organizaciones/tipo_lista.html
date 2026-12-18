@@ -5,12 +5,13 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
     <h1 class="h3 mb-1">Tipos de miembro</h1>
-    <p class="text-muted mb-0">Ponles el nombre que use tu organización y enciende lo que cada tipo puede hacer.</p>
+    <p class="text-muted mb-0">{% if request.organizacion.region_id %}Permisos de los tipos regionales y perfiles anteriores.{% else %}Configura los permisos de cada tipo.{% endif %}</p>
   </div>
-  {% if puede_administrar %}<a href="{% url 'organizaciones:tipo_crear' %}" class="btn btn-arca-primary"><i class="bi bi-plus-lg"></i> Nuevo tipo</a>{% endif %}
+  {% if puede_administrar and not request.organizacion.region_id %}<a href="{% url 'organizaciones:tipo_crear' %}" class="btn btn-arca-primary"><i class="bi bi-plus-lg"></i> Nuevo tipo</a>{% endif %}
 </div>
 
 <div class="card card-arca">
+  {% if request.organizacion.region_id %}<p>Catálogo administrado por la región. La dirección se asigna desde Administración.</p>{% endif %}
   {% if tipos %}
   <div class="table-responsive">
     <table class="table mb-0 align-middle">
@@ -39,7 +40,7 @@
           <td class="text-center">{% if tipo.puede_supervisar %}<i class="bi bi-check-circle-fill permiso-si" aria-label="Sí"></i>{% else %}<i class="bi bi-dash permiso-no" aria-label="No"></i>{% endif %}</td>
           <td class="text-center">{{ tipo.total_miembros }}</td>
           <td class="text-end text-nowrap">
-            {% if puede_administrar %}<a href="{% url 'organizaciones:tipo_editar' tipo.pk %}" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="bi bi-pencil"></i></a>
+            {% if puede_administrar and not request.organizacion.region_id %}<a href="{% url 'organizaciones:tipo_editar' tipo.pk %}" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="bi bi-pencil"></i></a>
             <form method="post" action="{% url 'organizaciones:tipo_eliminar' tipo.pk %}" class="d-inline"
                   onsubmit="return confirm('¿Eliminar el tipo «{{ tipo.nombre|escapejs }}»?');">
               {% csrf_token %}
@@ -59,6 +60,6 @@
   {% endif %}
 </div>
 <p class="text-muted small mt-3">
-  El director y los administradores tienen todos los permisos y no necesitan un tipo.
+  Solo el director puede nombrar a otros administradores locales.
 </p>
 {% endblock %}

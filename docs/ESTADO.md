@@ -1,5 +1,16 @@
 # Estado del proyecto
 
+## Día 6 complementario · Identidad y tipos de miembro
+
+Punto de recuperación local 050b8fb. En PostgreSQL 18 desechable pasaron las 340 pruebas iniciales en 25,719 s y las 357 finales en 32,968 s. Django check sin incidencias nuevas y una comprobación silenciada. Sin cambios de esquema pendientes. Continúan security.W005, security.W021, aviso de staticfiles y simulaciones de fallos BCV y PostgreSQL. Sin dependencias nuevas.
+
+En Miembros del centro regional se consultan distribución, residentes, historial, traslados e ingresos confirmados. El responsable publica perfiles y vincula identidades verificadas. Véanse A-77 a A-79. Chrome local con datos ficticios verificó la búsqueda y el ancho en escritorio, tablet y móvil. Hay seis [capturas](capturas-dia6-identidad/). Tras los tres resultados correctos, WSGI registró una conexión cerrada por Chrome al terminar.
+
+Migraciones regiones.0005, organizaciones.0007 y 0008. En el ensayo desde el esquema previo se detectó y corrigió la creación de un índice con eventos de restricciones pendientes. Repetido con éxito con un tipo ficticio Residente, una membresía sin usuario y permiso local de reportes. El diagnóstico identificó la coincidencia y la diferencia de permisos. Se conservaron la referencia original y sus permisos sin crear cargos retroactivos.
+
+Pendientes de validación del propietario la homologación real de Arenales y las residencias. No se consultaron datos reales. Los perfiles heredados siguen disponibles para traslados entre fichas heredadas hasta su revisión. Revisar la escala del directorio, que todavía carga el conjunto filtrado completo, y definir corrección de vínculos. Se puede avanzar a verificación del día 7. Continúan los bloqueos de lanzamiento del día 6.
+
+
 Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la siguiente.
 
 ## Día 6 · Seguridad y continuidad · 18 de diciembre de 2026

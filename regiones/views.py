@@ -135,7 +135,7 @@ def gestionar(request, region_id, recurso, pk=None):
                     obj.tipo = None if responsable else form.cleaned_data["tipo"]
                     obj.activo = form.cleaned_data["activo"]
                     obj.full_clean()
-                    obj.save()
+                    obj.save(update_fields=["activo", "tipo"] if pk else None)
                     if pk:
                         return redirect(f"/regional/{region.pk}/{recurso}/?guardado=1")
             except (ValidationError, IntegrityError):

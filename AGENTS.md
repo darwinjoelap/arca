@@ -2,7 +2,7 @@
 
 ## Arquitectura y decisiones
 
-Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-76 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
+Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-79 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
 
 Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve identidad, permisos y bitácora. organizaciones administra membresías, ejercicios y plataforma. finanzas concentra el libro y los traslados. presupuestos, reportes, inventario y personal mantienen sus propias reglas. cambio administra tasas y sync recibe movimientos con o sin conexión. Mantener las reglas en servicios compartidos por las distintas vías de entrada.
 
@@ -49,3 +49,8 @@ Reproducir los pasos de .github/workflows/validacion.yml en la base aislada. Com
 ## Despliegue
 
 Seguir docs/DESPLIEGUE.md y A-51. Railway toma main y configura web y tareas en el panel. Procfile queda como respaldo. No publicar, fusionar ni desplegar sin autorización expresa. Antes de un lanzamiento comprobar CI, respaldo recuperable, migraciones y plan de reversión. Verificar después el commit de ambos servicios, HTTPS, /salud/, conectividad PostgreSQL y ejecución del cron BCV. La ruta de salud solo comprueba el proceso. Para arcadeo.app prever sincronización de pendientes en el dominio anterior antes de redirigir.
+
+
+## Identidad regional · A-77 a A-79
+
+Para casas regionalizadas usar TipoCompartido y sus proyecciones TipoMiembro. Conservar es_dueno como autoridad estructural. Solo el director puede nombrar subdirector o secretario. Contar una sola membresía por residente. No asociar perfiles heredados por coincidencia de nombre. No conceder acceso local con credenciales regionales ni persistir cargos vía update masivo. Al trasladar, mover la residencia explícita en la misma transacción y conservar Cargo y TrasladoMiembro. Verificar altas locales, Excel, supervisión, aislamiento y migración con filas anteriores en PostgreSQL.

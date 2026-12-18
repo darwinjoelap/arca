@@ -19,7 +19,7 @@ from organizaciones.services import clave_temporal, validar_limite_usuarios
 from personal.models import MovimientoPersonal
 from personal.services import saldo
 from .administracion import auditar, responsable
-from .models import Region, TrasladoMiembro
+from .models import AccesoRegional, Region, TrasladoMiembro
 from .services import permisos
 
 
@@ -33,7 +33,7 @@ class Seleccion(forms.ModelChoiceField):
 class TrasladoForm(forms.Form):
     miembro = Seleccion(queryset=Membresia.objects.none())
     perfil = Seleccion(queryset=TipoMiembro.objects.none(), label="Perfil de la casa de destino")
-    usuario = forms.CharField(max_length=150, validators=[UnicodeUsernameValidator()],
+    usuario = forms.CharField(required=False, max_length=150, validators=[UnicodeUsernameValidator()],
                               label="Nueva identidad de acceso en destino")
     fecha = forms.DateField(initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
     modalidad = forms.ChoiceField(choices=TrasladoMiembro._meta.get_field("modalidad").choices)
@@ -48,7 +48,8 @@ class TrasladoForm(forms.Form):
             organizacion=origen, activa=True, es_dueno=False, es_administrador=False,
             traslado_salida__isnull=True).select_related("user", "tipo")
         self.fields["perfil"].queryset = TipoMiembro.objects.filter(
-            organizacion=destino, activo=True, puede_supervisar=False).select_related("organizacion")
+            organizacion=destino, activo=True, puede_supervisar=False).exclude(
+                compartido__codigo__in=("subdirector", "secretario", "director")).select_related("organizacion")
 
 
 def validar_obligaciones(m, fecha):
@@ -115,6 +116,11 @@ def trasladar(actor, region, origen, destino, datos):
         activo=True, puede_supervisar=False).first()
     if not m or not perfil or TrasladoMiembro.objects.filter(origen=m).exists():
         raise PermissionDenied
+    if perfil.compartido_id:
+        if perfil.compartido.region_id != region.pk or perfil.compartido.administrativo:
+            raise PermissionDenied
+    elif m.tipo.compartido_id:
+        raise PermissionDenied
     fecha, modo = datos["fecha"], datos["modalidad"]
     if fecha != timezone.localdate() or modo not in ("trasladar", "cerrar") or not datos.get("confirmar"):
         raise ValidationError("Confirme un traslado efectivo hoy.")
@@ -129,12 +135,22 @@ def trasladar(actor, region, origen, destino, datos):
     if not perfil.tiene_cuenta_personal and (m.tiene_permiso("tiene_cuenta_personal") or actual != (0, 0)):
         raise ValidationError("El perfil de destino debe habilitar la nueva cuenta personal.")
     destino = next(c for c in casas if c.pk == destino.pk)
-    validar_limite_usuarios(destino)
-    clave = clave_temporal()
-    user = Usuario.objects.create_user(datos["usuario"], password=clave, organizacion_cuenta=destino,
+    clave = user = None
+    if not perfil.compartido_id or perfil.compartido.acceso:
+        if not datos.get("usuario"):
+            raise ValidationError("El perfil de destino exige un usuario.")
+        validar_limite_usuarios(destino)
+        clave = clave_temporal()
+        user = Usuario.objects.create_user(datos["usuario"], password=clave, organizacion_cuenta=destino,
                                        debe_cambiar_clave=True)
     nuevo = Membresia.objects.create(organizacion=destino, tipo=perfil, nombre_visible=m.nombre, user=user)
     salida, entrada = liquidar(m, nuevo, fecha, modo, actual)
+    acceso = AccesoRegional.objects.select_for_update().filter(residencia=m).first()
+    if acceso:
+        if acceso.region_id != region.pk or not nuevo.es_residente or not nuevo.tiene_permiso("tiene_cuenta_personal"):
+            raise ValidationError("La residencia requiere una cuenta personal en la misma región.")
+        acceso.residencia = nuevo
+        acceso.save(update_fields=["residencia"])
     m.activa = False
     m.save(update_fields=["activa"])
     if m.user_id:
@@ -173,6 +189,9 @@ def miembros(request, region_id):
             ctx.update(form=form, origen=origen, destino=destino)
             if request.GET.get("miembro"):
                 m = get_object_or_404(form.fields["miembro"].queryset, pk=int(request.GET["miembro"]))
+                if m.tipo.compartido_id:
+                    campo = form.fields["perfil"]
+                    campo.queryset = campo.queryset.filter(compartido__region=region)
                 form.fields["miembro"].initial = m.pk
                 form.fields["miembro"].disabled = True
                 ves, usd = saldo(m)
@@ -181,6 +200,9 @@ def miembros(request, region_id):
                     datos = dict(form.cleaned_data, ves=request.POST.get("ves"), usd=request.POST.get("usd"))
                     nuevo, clave = trasladar(request.user, region, origen, destino, datos)
                     request.clave_correcta = True
+                    if not nuevo.user_id:
+                        return render(request, "regiones/traslado_miembro.html", dict(
+                            region=region, caps=caps, casas=casas, registrado=True))
                     return render(request, "regiones/acceso_casa.html", dict(usuario=nuevo.user.username,
                         clave=clave, enlace=f"https://{destino.slug}.arcadeo.app/", volver=request.path))
         except (ValueError, OverflowError, IntegrityError, ValidationError) as exc:

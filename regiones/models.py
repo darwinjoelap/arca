@@ -1,10 +1,11 @@
 from django.utils import timezone
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 
 from finanzas.models import Concepto
+from .catalogo import sembrar
 
 PERMISOS = (
     "finanzas", "movimientos", "presupuestos", "inventario", "personales",
@@ -19,6 +20,44 @@ class Region(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        nueva = self._state.adding
+        super().save(*args, **kwargs)
+        if nueva:
+            sembrar(self, TipoCompartido)
+
+
+class TipoCompartido(models.Model):
+    region = models.ForeignKey(Region, on_delete=models.PROTECT)
+    codigo = models.SlugField(max_length=40)
+    nombre = models.CharField(max_length=60)
+    residente = models.BooleanField(default=False)
+    acceso = models.BooleanField(default=False)
+    permisos = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["region", "codigo"], name="codigo_miembro_region"),
+            models.UniqueConstraint(models.functions.Lower("nombre"), "region", name="nombre_miembro_region"),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def administrativo(self):
+        return self.codigo in ("director", "subdirector", "secretario")
+
+
+class Cargo(models.Model):
+    miembro = models.ForeignKey("organizaciones.Membresia", on_delete=models.CASCADE)
+    tipo = models.ForeignKey(TipoCompartido, null=True, on_delete=models.PROTECT)
+    desde = models.DateTimeField(auto_now_add=True)
+    activo = models.BooleanField()
+
 
 
 class TipoRegional(models.Model):
@@ -38,6 +77,8 @@ class TipoRegional(models.Model):
 
 
 class AccesoRegional(models.Model):
+    residencia = models.OneToOneField("organizaciones.Membresia", null=True, blank=True,
+                                      on_delete=models.PROTECT, editable=False)
     region = models.ForeignKey(Region, on_delete=models.PROTECT)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     responsable = models.BooleanField(default=False)
@@ -54,6 +95,11 @@ class AccesoRegional(models.Model):
         ]
 
     def clean(self):
+        if self.residencia_id:
+            m = self.residencia
+            if (not m.activa or not m.es_residente or m.organizacion.region_id != self.region_id
+                    or not m.user_id or not m.tiene_permiso("tiene_cuenta_personal")):
+                raise ValidationError("Residencia no válida para la región.")
         if self.usuario_id and (self.usuario.is_superuser or self.usuario.is_staff or self.usuario.organizacion_cuenta_id):
             raise ValidationError("Se requiere una cuenta regional independiente.")
         if self.tipo_id and self.tipo.region_id != self.region_id:

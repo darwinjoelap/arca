@@ -333,3 +333,22 @@ Bloquear casas por clave ordenada, región, membresía, orden al resolver, cuent
 - **D-09** — Lo aprobado no se recalcula ni se edita: se anula con motivo y se registra de nuevo.
 - **D-28** — La llamada a la bitácora se escribe en el mismo cambio que crea el flujo.
 - **D-33** — Los catálogos se borran solo si no están en uso (`on_delete=PROTECT` + `eliminar_protegido`).
+
+
+## Día 6 complementario · Identidad
+
+**A-77 — Catálogo de miembros.** Para las casas con región se sustituye la configuración local de tipos. TipoCompartido pertenece a la región y se identifica por código estable. Los seis códigos de sistema son comunes y los adicionales usan UUID. El alta de región siembra el catálogo y cada casa recibe proyecciones operativas para conservar las claves locales. El director se resuelve mediante es_dueno. Solo el responsable publica tipos y modifica sus permisos. Cambiar nombre, acceso, condición residencial o cuenta de un tipo publicado requiere otro perfil para conservar la historia. Los tipos de usuarios regionales siguen siendo independientes. Las casas sin región mantienen su configuración.
+
+| Cargo | Administración local | Residente | Acceso y cuenta propia |
+|---|---|---|---|
+| Director | Sí, designa administradores | Sí | Sí |
+| Subdirector y secretario | Sí, sin nombrar administradores | Sí | Sí |
+| Residente | No | Sí | Sí |
+| Supernumerario y cooperador | No | No | No, pueden aportar |
+| Adicional | Permisos seleccionados, sin mando estructural | Configurable | Configurable |
+
+Siguen vigentes las condiciones de consulta de cuentas ajenas y los límites de plataforma.
+
+**A-78 — Residencia.** Una cuenta regional puede tener una única membresía local vinculada por región, comprobada personalmente por el responsable. Cada membresía solo acepta un vínculo. La identidad se conserva con credenciales y sesiones independientes. La cuenta de plataforma queda fuera del padrón. Hasta verificar una residencia, se indica como pendiente y no se fabrica una membresía. El traslado documenta origen y destino y actualiza el vínculo en la transacción de cierre. Para un relevo de dirección con residencia verificada se conserva la misma membresía como Residente y se invalidan sesiones. Rigen los límites de suscripción. Los titulares de cargos administrativos deben dejar el cargo antes del traslado.
+
+**A-79 — Evidencia.** Cargo registra altas y cambios desde la implantación. Los perfiles anteriores permanecen sin homologación. El directorio exige observar, personales, reportes, comparar y estadisticas. Para importes exige además movimientos y finanzas. Los aportes se presentan como ingresos confirmados asociados al miembro en USD histórico, sin inferir su naturaleza por el texto. El filtro de tipo emplea la ficha para la distribución y la vigencia para aportes. Fechas anteriores a la evidencia o con relevos ambiguos quedan sin acreditar. La vista inicial considera casas vigentes y cuenta membresías activas. El historial incluye bajas.

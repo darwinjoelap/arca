@@ -1,0 +1,47 @@
+{% extends "regiones/base.html" %}
+{% block principal %}
+<style>
+#miembros{padding:2rem 0;color:#282722}#miembros section{background:white;border:1px solid #dedbd2;border-radius:1rem;padding:1.25rem;margin:1rem 0}
+#miembros h2{font-size:1.18rem;margin-bottom:1rem}#miembros small{color:#82622f;font-weight:600}
+#miembros summary{font-weight:600}#miembros td{vertical-align:middle}#miembros .errorlist{color:#982e28}
+#miembros .cifras{background:#252521;color:#fffaf0;border-radius:1rem;padding:1.2rem;display:flex;gap:2rem;flex-wrap:wrap}
+#miembros strong{font:700 1.8rem Manrope;display:block;color:#ebc887}#miembros label{display:block}
+@media(max-width:680px){
+ #miembros thead{display:none}#miembros tr,#miembros td,#miembros tbody,#miembros table{display:block;width:100%}
+ #miembros tr{padding:.6rem 0;border-top:1px solid #c8b99e}
+ #miembros td{display:flex;gap:.65rem;border:0;padding:.25rem;white-space:normal;overflow-wrap:anywhere}
+ #miembros td:before{content:attr(data-label);min-width:5.3rem;color:#715527;font-size:.8rem}
+}
+</style>
+<div id="miembros">
+<small>{{ region.nombre }} · Supervisión regional</small>
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center"><h1>Miembros</h1>
+{% if perfil %}<a href="#catalogo" class="btn btn-outline-dark">Tipos y residencias ↓</a>{% endif %}</div>
+<form class="row g-2 align-items-end my-3">{% for campo in filtros %}<div class="col-6 col-lg">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>{% endfor %}<div class="col-lg-auto"><button class="btn btn-dark">Consultar</button></div></form>
+{% if not filtros.errors %}
+<div class="cifras"><div><strong>{{ activos }}</strong>Membresías activas</div><div><strong>{{ residentes }}</strong>Residentes acreditados</div><div><strong>{{ filas|length }}</strong>Fichas encontradas</div></div>
+<section><h2>Distribución actual por casa</h2>
+<div class="d-flex flex-wrap gap-2">{% for par,n in distribucion %}<span class="border rounded p-2">{{ par.0 }} · {{ par.1|default:"Sin homologar" }} <b>× {{ n }}</b></span>{% empty %}Sin miembros activos.{% endfor %}</div></section>
+<section><h2>Directorio e historial</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Miembro</th><th>Casa</th><th>Tipo y vigencias</th><th>Residente</th>{% if financiero %}<th>Ingresos USD</th>{% endif %}</tr></thead>
+<tbody>{% for m,eventos,monto in filas %}<tr><td data-label="Miembro">{{ m.nombre }} · #{{ m.pk }}{% if not m.activa %} (histórica){% endif %}</td><td data-label="Casa">{{ m.organizacion }}{% if not m.organizacion.esta_vigente %} · {{ m.organizacion.estado_texto }}{% endif %}</td>
+<td data-label="Cargo"><details><summary>{{ m.rol_visible }}</summary>{% for e in eventos %}{{ e.desde|date:"d/m/Y H:i" }} · {{ e.tipo|default:"Sin homologar" }}{% if not e.activo %} · Baja{% endif %}<br>{% empty %}Sin vigencia documentada{% endfor %}</details></td>
+<td data-label="Residente">{% if m.es_residente %}Sí{% elif m.tipo.compartido %}No{% else %}Sin acreditar{% endif %}</td>{% if financiero %}<td data-label="USD">{{ monto|floatformat:4 }}</td>{% endif %}</tr>{% empty %}<tr><td colspan="5">Sin coincidencias.</td></tr>{% endfor %}</tbody></table></div></section>
+{% if financiero %}<section><h2>Aportes por tipo histórico · USD</h2>
+<p>Ingresos confirmados vinculados al miembro, con el equivalente registrado. El filtro de tipo usa la fecha del ingreso aquí y el cargo de la ficha en el directorio.</p>
+{% for clave,monto in totales %}<p>{{ clave.0 }} · #{{ clave.1 }} · {{ clave.2|default:"Sin acreditar" }} · <b>{{ monto|floatformat:4 }}</b></p>{% empty %}Sin ingresos vinculados.{% endfor %}</section>{% endif %}
+<section><h2>Traslados</h2>{% for t in cambios %}<p>{{ t.fecha }} · {{ t.origen.nombre }} · {{ t.origen.organizacion }} #{{ t.origen_id }} → {{ t.destino.organizacion }} #{{ t.destino_id }}</p>{% empty %}Sin traslados registrados.{% endfor %}</section>
+{% endif %}
+{% if perfil %}
+<section id="catalogo"><h2>Tipos de miembro · {{ region.nombre }}</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Tipo</th><th>Residente</th><th>Acceso</th><th>Cuenta personal</th></tr></thead>
+<tbody>{% for t in tipos %}<tr><td data-label="Tipo">{{ t.nombre }}{% if t.codigo|length == 32 %}<small class="d-block">{{ t.permisos|join:", "|default:"Sin permisos" }}</small>{% endif %}{% if t.administrativo %} · Administración local{% endif %}</td><td data-label="Residente">{{ t.residente|yesno:"Sí,No" }}</td><td data-label="Acceso">{{ t.acceso|yesno:"Sí,No" }}</td><td data-label="Cuenta">{% if "tiene_cuenta_personal" in t.permisos %}Sí{% else %}No{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<details {% if perfil.errors %}open{% endif %}><summary>Crear un tipo o configurar sus permisos</summary>
+<form method="post" class="mt-3">{% csrf_token %}<p>Para actualizar, seleccione el tipo y conserve su nombre, residencia, acceso y cuenta. Marque todos los permisos que deben quedar activos en las casas.</p>
+{{ perfil.as_p }}<button class="btn btn-dark" name="accion" value="tipo">Publicar tipo</button></form></details></section>
+<section><h2>Residencias del equipo regional</h2>
+{% for a in equipo %}<p>{{ a.usuario.username }} · {% if a.residencia %}{{ a.residencia }}{% else %}Vinculación pendiente{% endif %}</p>{% endfor %}
+<details {% if vinculo.errors %}open{% endif %}><summary>Vincular una residencia</summary>
+<form method="post" class="mt-3">{% csrf_token %}{{ vinculo.as_p }}<button class="btn btn-dark" name="accion" value="vinculo">Vincular accesos</button></form></details></section>
+{% endif %}</div>
+{% endblock %}

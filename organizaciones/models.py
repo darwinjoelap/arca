@@ -100,6 +100,12 @@ class Organizacion(models.Model):
         if self.pk and not self._state.adding:
             previa = Organizacion.objects.select_for_update().get(pk=self.pk)
         super().save(*args, **kwargs)
+        if self.region_id and (not previa or not previa.region_id):
+            from regiones.models import TipoCompartido, Region
+            from regiones.catalogo import publicar
+            Region.objects.select_for_update().get(pk=self.region_id)
+            for tipo in TipoCompartido.objects.filter(region_id=self.region_id):
+                publicar(self, tipo, TipoMiembro)
         if previa and previa.esta_vigente and not self.esta_vigente:
             self.usuarios_propios.update(version_sesion=models.F("version_sesion")+1)
 
@@ -152,9 +158,9 @@ class ModeloDeOrganizacion(models.Model):
 
 
 class TipoMiembro(ModeloDeOrganizacion):
-    """Un tipo de usuario con nombre libre y permisos que la organización
-    enciende o apaga. Reemplaza los roles fijos de Edumia."""
+    """Proyección del tipo compartido o perfil local heredado."""
 
+    compartido = models.ForeignKey("regiones.TipoCompartido", null=True, editable=False, on_delete=models.PROTECT)
     nombre = models.CharField(max_length=60)
     puede_registrar_ingresos = models.BooleanField("registrar ingresos", default=False)
     puede_registrar_egresos = models.BooleanField("registrar egresos", default=False)
@@ -171,6 +177,7 @@ class TipoMiembro(ModeloDeOrganizacion):
         verbose_name_plural = "tipos de miembro"
         ordering = ["nombre"]
         constraints = [
+            models.UniqueConstraint(fields=["organizacion", "compartido"], name="tipo_compartido_unico"),
             models.UniqueConstraint(fields=["organizacion", "nombre"], name="tipo_unico_por_organizacion"),
         ]
 
@@ -255,6 +262,8 @@ class Membresia(ModeloDeOrganizacion):
     def rol_visible(self):
         if self.es_dueno:
             return "Director"
+        if self.tipo_id and self.tipo.compartido_id:
+            return self.tipo.compartido.nombre
         if self.es_administrador:
             return "Administrador"
         return self.tipo.nombre if self.tipo_id else "—"
@@ -290,8 +299,27 @@ class Membresia(ModeloDeOrganizacion):
             if self.es_dueno or self.es_administrador:
                 raise ValidationError("El director y los administradores necesitan un usuario para entrar.")
 
+    @property
+    def es_residente(self):
+        return bool(self.es_dueno or (self.tipo_id and self.tipo.compartido_id and self.tipo.compartido.residente))
+
+    @transaction.atomic
     def save(self, *args, **kwargs):
-        if self.pk and self.activa:
+        from regiones.models import Cargo, TipoCompartido, AccesoRegional
+        anterior = None
+        if self.pk:
+            anterior = Membresia.objects.select_for_update(of=("self",)).get(pk=self.pk)
+        cargo = self.tipo.compartido if self.tipo_id else None
+        if self.es_dueno and self.organizacion.region_id:
+            cargo = TipoCompartido.objects.get(region_id=self.organizacion.region_id, codigo="director")
+        elif cargo:
+            if (cargo.region_id != self.organizacion.region_id or cargo.codigo == "director"
+                    or cargo.acceso != bool(self.user_id) or cargo.administrativo != self.es_administrador):
+                raise ValidationError("El acceso o el cargo no corresponde al tipo regional.")
+        if anterior and (not self.activa or not self.es_residente or not self.tiene_permiso("tiene_cuenta_personal")):
+            if AccesoRegional.objects.filter(residencia=self).exists():
+                raise ValidationError("Revise primero el vínculo de residencia regional.")
+        if self.pk:
             from regiones.models import TrasladoMiembro
             if TrasladoMiembro.objects.filter(origen_id=self.pk).exists():
                 raise ValidationError("La membresía histórica de un traslado no puede reactivarse.")
@@ -302,6 +330,8 @@ class Membresia(ModeloDeOrganizacion):
         # Cada organización tiene sus propias cuentas: una cuenta no cruza a otra.
         if self.user_id:
             cuenta = self.user
+            if AccesoRegional.objects.filter(usuario=cuenta).exists():
+                raise ValidationError("Vincule la residencia sin reutilizar credenciales regionales.")
             if cuenta.is_superuser:
                 raise ValidationError("Una cuenta de plataforma no puede ser miembro de una organización.")
             if cuenta.organizacion_cuenta_id is None:
@@ -310,6 +340,10 @@ class Membresia(ModeloDeOrganizacion):
             elif cuenta.organizacion_cuenta_id != self.organizacion_id:
                 raise ValidationError("Ese usuario es de otra organización.")
         super().save(*args, **kwargs)
+        if self.organizacion.region_id and (not anterior or any(
+            getattr(anterior, k) != getattr(self, k) for k in ("tipo_id", "es_dueno", "activa", "es_administrador")
+        )):
+            Cargo.objects.create(miembro=self, tipo=cargo, activo=self.activa)
 
 
 class Ejercicio(ModeloDeOrganizacion):

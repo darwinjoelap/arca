@@ -53,6 +53,8 @@ def evaluar(casa, bloquear=False):
     enlaces = vinculadas(casa)
     resumen += [("Cuentas con historial personal", personales), ("Transferencias vinculadas", enlaces.count())]
     motivos = []
+    if series[Membresia].filter(accesoregional__isnull=False).exists():
+        motivos.append("Residencia regional vinculada. Requiere revisión.")
     fechas = [series[m].aggregate(d=Min("fecha"))["d"] for m in
               (Movimiento, MovimientoPersonal, Traslado, Arqueo, Anticipo)]
     fechas.append(series[CuotaMiembro].aggregate(d=Min("vigente_desde"))["d"])

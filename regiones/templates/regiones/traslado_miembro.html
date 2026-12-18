@@ -1,6 +1,7 @@
 {% extends "regiones/base.html" %}
 {% block principal %}
 <h1>Traslado de miembros</h1><p>{{ region.nombre }} · El historial y las obligaciones permanecen en la casa de origen.</p>
+{% if registrado %}<p class="alert alert-success">Traslado registrado sin acceso local.</p>{% endif %}
 {% if error %}<p class="alert alert-danger">{{ error }}</p>{% endif %}
 <form class="card p-3 mb-3" method="get">
 <div class="row g-3"><label class="col-md-6">Casa de origen<select class="form-select" name="origen" required>{% for c in casas %}<option value="{{ c.pk }}" {% if c == origen %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></label>

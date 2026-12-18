@@ -110,6 +110,11 @@ class TipoListView(PermisoRequeridoMixin, DeLaOrganizacionMixin, ListView):
 
 class _TipoFormMixin(PermisoRequeridoMixin, DeLaOrganizacionMixin):
     model = TipoMiembro
+    def dispatch(self, request, *args, **kwargs):
+        if getattr(request, "organizacion", None) and request.organizacion.region_id:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
     form_class = TipoMiembroForm
     form_con_organizacion = True
     template_name = "organizaciones/tipo_form.html"
@@ -142,6 +147,8 @@ class TipoUpdateView(_TipoFormMixin, UpdateView):
 @requiere_permiso()
 @require_POST
 def tipo_eliminar(request, pk):
+    if request.organizacion.region_id:
+        raise PermissionDenied
     tipo = get_object_or_404(TipoMiembro, pk=pk, organizacion=request.organizacion)
     nombre, tipo_id = tipo.nombre, tipo.pk
     respuesta = eliminar_protegido(request, tipo, "organizaciones:tipo_lista")
@@ -161,7 +168,7 @@ class MiembroListView(PermisoRequeridoMixin, DeLaOrganizacionMixin, ListView):
     paginate_by = 30
 
     def get_queryset(self):
-        qs = super().get_queryset().select_related("user", "tipo")
+        qs = super().get_queryset().select_related("user", "tipo__compartido")
         self.q = self.request.GET.get("q", "").strip()
         self.tipo_filtro = self.request.GET.get("tipo", "")
         if self.q:
@@ -188,6 +195,8 @@ def _miembro_editable(request, pk):
         Membresia.objects.select_related("user", "tipo"), pk=pk, organizacion=request.organizacion
     )
     actor = request.membresia
+    if hasattr(membresia, "traslado_salida"):
+        raise PermissionDenied("La membresía de origen es histórica.")
     if membresia.es_dueno:
         raise PermissionDenied("El director no se modifica desde esta pantalla.")
     if membresia.es_administrador and not actor.es_dueno:
@@ -292,6 +301,9 @@ def miembro_toggle_activa(request, pk):
             return redirect("organizaciones:miembro_lista")
     if hasattr(membresia, "traslado_salida"):
         messages.error(request, "La membresía anterior se conserva como historial.")
+        return redirect("organizaciones:miembro_lista")
+    if hasattr(membresia, "accesoregional"):
+        messages.error(request, "Revise primero la residencia regional.")
         return redirect("organizaciones:miembro_lista")
     membresia.activa = not membresia.activa
     membresia.save(update_fields=["activa"])

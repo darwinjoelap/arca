@@ -84,3 +84,12 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 - [ ] Seguir los pasos de dominios de día 5, incluidos autorización previa, TLS, cookies por host, CSRF, hosts incorrectos, continuidad en el dominio anterior, reversión y sincronización de todas las colas antiguas antes de redirigir. Probar instalación, sesión, captura y reintentos en Android e iPhone.
 - [ ] Confirmar pruebas externas de disponibilidad, /salud/, /salud/postgresql/, cron BCV, alertas de respaldo y rendimiento concurrente. Dar seguimiento a HSTS antes de extenderlo a subdominios.
 - [ ] Obtener autorización expresa del propietario para publicar, fusionar y desplegar. Después comprobar commit de web y tareas, HTTPS, PostgreSQL, BCV, PWA y plan de reversión.
+
+
+## Control previo del día 7 · Identidad y migración
+
+- [ ] Obtener autorización antes de revisar datos reales. Ensayar sobre copia aislada, íntegra y recuperable. Ejecutar regiones.0005 y organizaciones.0007 y 0008. La carga de datos va separada del índice por las restricciones diferidas de PostgreSQL. La migración de datos carece de reversión destructiva. Recuperar la copia previa en un entorno aislado si es necesario.
+- [ ] Ejecutar `python manage.py revisar_tipos --slug <casa>` en la copia. Para una casa sin región proporcionar opcionalmente `--region <id>` como destino de comparación. Conservar el informe privado. Revisar tipos sin coincidencia, permisos, accesos, cuenta personal, administradores sin cargo definido y vigencias. Confirmar por persona y por identificador local con el propietario. No basta el nombre del tipo.
+- [ ] Para Arenales queda pendiente el informe real. No aplicar reglas específicas. Tras aprobación, asignar perfiles compatibles desde la ficha de miembro, sin reemplazar usuario, credenciales ni membresía. Detenerse ante cambios de acceso o cuenta, cargos inciertos y obligaciones. Verificar antes y después conteos, referencias de movimientos, saldos por moneda, directivos e historial. Conservar los perfiles heredados.
+- [ ] Confirmar todas las residencias de responsables y las opcionales de delegados. Probar el cambio de casa, la revocación del origen y la consulta autorizada desde cada dominio. Definir un procedimiento auditado de corrección de vínculos erróneos antes de su uso real.
+- [ ] Mantener bloqueos previos de recuperación, seguridad, dispositivos y dominios hasta aportar evidencia.

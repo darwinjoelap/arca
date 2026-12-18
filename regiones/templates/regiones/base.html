@@ -21,6 +21,7 @@
 <a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}" {% if not recurso and not casa %}aria-current="page"{% endif %}><i class="bi bi-grid"></i> Panel</a>
 {% if "observar" in caps %}<a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}#directorio"><i class="bi bi-buildings"></i> Casas</a>{% endif %}
 {% if region and "observar" in caps and "estadisticas" in caps and "comparar" in caps and "reportes" in caps and "finanzas" in caps %}<a href="/regional/analisis/?region={{ region.pk }}" {% if recurso == "analisis" %}aria-current="page"{% endif %}>Análisis</a>{% endif %}
+{% if region and "observar" in caps and "personales" in caps and "reportes" in caps and "comparar" in caps and "estadisticas" in caps %}<a href="/regional/identidad/{{ region.pk }}/" {% if recurso == "identidad" %}aria-current="page"{% endif %}>Miembros</a>{% endif %}
 {% if region and "catalogo" in caps %}<a href="/regional/{{ region.pk }}/catalogo/" {% if recurso == "catalogo" %}aria-current="page"{% endif %}>Catálogo</a>{% endif %}
 {% if region and "delegar" in caps %}<a href="/regional/{{ region.pk }}/usuarios/" {% if recurso == "usuarios" or recurso == "tipos" %}aria-current="page"{% endif %}>Equipo</a>{% endif %}
 {% if user.is_superuser %}<a href="/plataforma/">Plataforma</a><a href="/admin/regiones/region/">Regiones</a>{% endif %}

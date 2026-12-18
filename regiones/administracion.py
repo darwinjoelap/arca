@@ -63,7 +63,15 @@ def responsable(actor, region):
 
 def relevo(casa, datos, clave):
     actual = casa.membresias.select_for_update(of=("self",)).filter(es_dueno=True).first()
-    if actual:
+    if actual and AccesoRegional.objects.filter(residencia=actual).exists():
+        if not usuario_es_exclusivo(actual.user, casa):
+            raise PermissionDenied
+        # La residencia vinculada acredita que debe conservar su acceso personal.
+        actual.tipo = TipoMiembro.objects.get(organizacion=casa, compartido__codigo="residente")
+        actual.es_dueno = actual.es_administrador = False
+        actual.save()
+        Usuario.objects.filter(pk=actual.user_id).update(version_sesion=F("version_sesion")+1)
+    elif actual:
         if not usuario_es_exclusivo(actual.user, casa):
             raise PermissionDenied
         # Mantener su identidad y las referencias históricas sin privilegios residuales.

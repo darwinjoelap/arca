@@ -103,13 +103,32 @@ class _MiembroBase(_EstiloBootstrapMixin, forms.Form):
         self.organizacion = organizacion
         self.actor = actor  # la Membresia de quien usa el formulario
         self.fields["tipo"].queryset = TipoMiembro.objects.filter(organizacion=organizacion, activo=True)
-        if not actor.es_dueno:
+        if organizacion.region_id:
+            opciones = self.fields["tipo"].queryset.filter(compartido__region_id=organizacion.region_id)
+            if not actor.es_dueno:
+                opciones = opciones.exclude(compartido__codigo__in=("subdirector", "secretario"))
+            self.fields["tipo"].queryset = opciones.select_related("compartido")
+            self.fields["tipo"].empty_label = "Seleccione un tipo regional"
+            self.sin_acceso = list(opciones.filter(compartido__acceso=False).values_list("pk", flat=True))
+        if not actor.es_dueno or organizacion.region_id:
             # Solo el director nombra o quita administradores.
             del self.fields["es_administrador"]
         self._aplicar_estilo()
 
     def clean(self):
         datos = super().clean()
+        tipo = datos.get("tipo")
+        if tipo and tipo.compartido_id:
+            perfil = tipo.compartido
+            datos["es_administrador"] = perfil.administrativo
+            if "con_acceso" in self.fields:
+                datos["con_acceso"] = perfil.acceso
+            elif perfil.acceso != self.membresia.tiene_acceso:
+                self.add_error("tipo", "El cambio de acceso requiere revisión de la cuenta.")
+            elif not tipo.tiene_cuenta_personal and self.membresia.tiene_permiso("tiene_cuenta_personal"):
+                self.add_error("tipo", "Revise la cuenta personal antes de quitarla.")
+            elif not perfil.residente and hasattr(self.membresia, "accesoregional"):
+                self.add_error("tipo", "Revise el vínculo regional de residencia.")
         es_admin = datos.get("es_administrador", self._es_administrador_actual())
         if not es_admin and not datos.get("tipo"):
             self.add_error("tipo", "Elige un tipo de miembro.")
@@ -203,6 +222,8 @@ class DarAccesoForm(_EstiloBootstrapMixin, _AccesoMixin):
 
     def clean(self):
         datos = super().clean()
+        if self.membresia.tipo_id and self.membresia.tipo.compartido_id:
+            raise forms.ValidationError("El tipo regional no habilita el acceso.")
         # Si la membresía está inactiva no ocupa cupo todavía.
         self._validar_acceso(datos, self.organizacion, excluir=None if self.membresia.activa else self.membresia.pk)
         return datos
@@ -225,7 +246,9 @@ class MiembroEditarForm(_MiembroBase):
         })
         super().__init__(*args, **kwargs)
         # Si el tipo actual quedó inactivo, se sigue ofreciendo para no forzar un cambio.
-        if membresia.tipo_id:
+        if membresia.tipo_id and self.organizacion.region_id:
+            self.fields["tipo"].queryset |= TipoMiembro.objects.filter(pk=membresia.tipo_id, organizacion=self.organizacion)
+        elif membresia.tipo_id:
             self.fields["tipo"].queryset = TipoMiembro.objects.filter(organizacion=self.organizacion).filter(
                 Q(activo=True) | Q(pk=membresia.tipo_id)
             )
@@ -236,7 +259,7 @@ class MiembroEditarForm(_MiembroBase):
     def clean(self):
         datos = super().clean()
         if datos.get("es_administrador") and not self.membresia.tiene_acceso:
-            self.add_error("es_administrador", "Primero dale acceso al sistema.")
+            self.add_error("tipo", "Primero dale acceso al sistema.")
         return datos
 
     def save(self):

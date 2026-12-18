@@ -5,7 +5,10 @@ from .administracion import consola
 from .monitor import monitor
 from .miembros import miembros
 
+from .identidad import identidad
+
 urlpatterns = [
+    path("identidad/<int:region_id>/", identidad),
     path("miembros/<int:region_id>/", miembros),
     path("monitor/", monitor),
     path("administracion/<int:region_id>/", consola),
