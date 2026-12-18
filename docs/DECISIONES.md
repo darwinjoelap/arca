@@ -28,7 +28,7 @@ de permisos vive en `organizaciones.models.PERMISOS`.
 en la bitácora de esa organización, y el miembro verá un aviso en su cuenta (Fase 5).
 
 **A-07 — Identidades separadas y consulta autorizada (revisada el 18-12-2026).** La plataforma
-administra regiones, organizaciones y cuentas administrativas. Puede consultar casas a través del
+administra regiones, organizaciones y cuentas administrativas. Puede consultar todas las casas, incluidas las cuentas personales, a través del
 observador sin adquirir membresía ni permisos operativos. La consulta regional requiere acceso explícito
 vigente. A-06 sigue rigiendo al director local. La consulta personal regional requiere su permiso propio.
 
@@ -147,8 +147,7 @@ muestra una sola vez, en una respuesta sin caché, y obliga a cambiarla al entra
 **A-37 — Soporte observador sin suplantación (revisada el 18-12-2026).** El soporte conserva su
 identidad. Las consultas usan proyecciones de solo lectura y registro técnico privado de actor, fecha,
 acción y casa. No se copian importes ni credenciales al registro. Las acciones de negocio como cambiar
-la visibilidad local conservan su bitácora. Las cuentas personales quedan excluidas del soporte hasta
-confirmar esa autorización. Nunca se utiliza una clave de director para observar.
+la visibilidad local conservan su bitácora. Las consultas personales de soporte se registran exclusivamente en AccesoTecnico. Nunca se utiliza una clave de director para observar.
 
 **A-38 — Cada organización tiene su enlace y sus propios usuarios.** Como en Ordo: se entra por `/<enlace>/`
 y el usuario es único dentro de la organización (`organizacion_cuenta` + `username`), así que «maria» puede
@@ -251,16 +250,29 @@ bajo /regional/casas/, sin reenviar cookies ni emitir sesiones locales. Conserva
 y sus enlaces durante la transición. Revisar colisiones con nombres reservados antes del cambio.
 
 **A-55 — Catálogo opcional.** El identificador de PartidaRegional es común. El responsable o un
-delegado autorizado define disponibilidad, tipo, moneda y referencia. La administración local vincula
-un concepto existente del mismo tipo una sola vez. No copiar importes, modificar partidas aprobadas
-ni reescribir movimientos. Antes de presentar ejecución histórica acordar la fecha de efectividad
-de cada asociación. Desactivar impide nuevas asociaciones y conserva las anteriores.
+delegado autorizado define disponibilidad, tipo, moneda y referencia. El director asocia un concepto del mismo tipo, existente o nuevo, con fecha de inicio configurable.
+Desactivar impide nuevas asociaciones y conserva las anteriores. Los importes se definen localmente
+en presupuestos en borrador. El catálogo no modifica movimientos ni partidas aprobadas.
 
 **A-56 — Comparaciones.** Solicitar un intervalo común inclusivo y una moneda USD o VES. Reutilizar
 reportes.services por casa, con los montos confirmados ya convertidos y sin sumar traslados,
 asignaciones personales ni saldos iniciales como ingresos. Eliminar casas repetidas y rechazar el
 conjunto completo ante una casa ajena. Para comparar ejercicios validar sus fechas y moneda antes
 de agregar. Los saldos son cortes a fecha y no se suman entre períodos.
+
+**A-57 — Vigencias históricas.** El director puede clasificar de forma retroactiva. Cada evento
+entra en vigor ese día y deja de regir al comenzar el siguiente evento del concepto. Antes del primero
+no hay clasificación. No se actualizan eventos existentes. Bloquear el concepto en la transacción,
+rechazar fechas repetidas y asociaciones iguales contiguas. Al migrar, las asociaciones previas sin
+fecha documentada toman la fecha local de migración, sin inferir retroactividad. Para reportes utilizar
+la última fecha menor o igual al movimiento en una subconsulta restringida por organización y región.
+
+**A-58 — Panel y observación.** El panel identifica casas inactivas de la región sin abrir su detalle
+a usuarios regionales. Los indicadores generales usan casas vigentes. Los ingresos y egresos del
+período se expresan en la moneda solicitada con importes congelados. Fondos disponibles suma saldos
+actuales de cuentas activas de esa moneda en cajas activas. La búsqueda filtra el directorio, no los
+indicadores regionales. Las cuentas personales se consultan en su propia sección y sus importes no
+se suman al libro institucional. En soporte, el registro técnico de acceso no incluye el miembro consultado.
 
 ## Heredadas de Edumia que siguen vigentes
 

@@ -1,0 +1,3 @@
+<label>Desde<input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" required></label>
+<label>Hasta<input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" required></label>
+<label>Moneda<select name="moneda"><option>USD</option><option {% if moneda == "VES" %}selected{% endif %}>VES</option></select></label>

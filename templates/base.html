@@ -97,6 +97,9 @@
 
         {% if puede_ver_presupuesto or ve_reportes %}
         <div class="arca-nav-heading">Control</div>
+        {% if request.membresia.es_dueno and request.organizacion.region_id %}
+        <a class="nav-link" href="/organizacion/catalogo/"><i class="bi bi-collection"></i> Catálogo regional</a>
+        {% endif %}
         {% if puede_ver_presupuesto %}
         <a class="nav-link {% if 'presupuestos:' in vista or vista == 'reportes:presupuesto' %}active{% endif %}" href="{% url 'presupuestos:lista' %}">
           <i class="bi bi-bullseye"></i> Presupuestos

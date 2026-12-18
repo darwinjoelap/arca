@@ -1,0 +1,30 @@
+{% extends "regiones/base.html" %}{% block principal %}
+<a href="/regional/{% querystring fila=None miembro=None ejercicio=None concepto=None estado_fila=None %}#directorio"><i class="bi bi-arrow-left"></i> Volver al directorio</a>
+<div class="cabecera flex"><div><div class="rotulo">{{ region.nombre|default:"Sin región" }}</div><h1>{{ casa.nombre }}</h1></div>
+<span class="lectura"><i class="bi bi-eye"></i> Modo observador · Solo lectura</span></div>
+<nav aria-label="Secciones de la casa" class="pestanas flex">
+{% for key, label in menu.items %}<a {% if key == seccion %}aria-current="page"{% endif %} href="/regional/casas/{{ casa.pk }}/{{ key }}/{% querystring fila=None estado_fila=None %}">{{ label }}</a>{% endfor %}</nav>
+<div class="cabecera flex"><h2>{{ titulo }}</h2>
+{% if fechas or ejercicios or estados %}<form class="filtros flex">
+{% for k,v in request.GET.items %}{% if k == 'q' or k == 'pagina' or k == 'orden' or k == 'estado' or k == 'region' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+{% if fechas %}{% include "regiones/fecha.html" %}{% endif %}
+{% if ejercicios %}<label>Ejercicio<select name="ejercicio"><option value="">Todos</option>{% for e in ejercicios %}<option value="{{ e.pk }}" {% if request.GET.ejercicio == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.nombre }}</option>{% endfor %}</select></label>{% endif %}
+{% if conceptos %}<label>Concepto<select name="concepto"><option value="">Todos</option>{% for c in conceptos %}<option value="{{ c.pk }}" {% if request.GET.concepto == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></label>{% endif %}
+{% if miembros %}<label>Miembro<select name="miembro"><option value="">Todos</option>{% for m in miembros %}<option value="{{ m.pk }}" {% if request.GET.miembro == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.nombre }}</option>{% endfor %}</select></label>{% endif %}
+{% if estados %}<label>Estado<select name="estado_fila"><option value="">Todos</option>{% for k,v in estados %}<option value="{{ k }}" {% if request.GET.estado_fila == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>{% endif %}
+<button>Aplicar</button></form>{% endif %}</div>
+{% if saldo_miembro != None %}<p class="aviso">Saldo personal actual · {{ moneda }} {{ saldo_miembro|floatformat:"2g" }}</p>{% endif %}
+{% if seccion == "resumen" or seccion == "finanzas" %}
+{% include "regiones/metricas.html" %}
+{% if not flujos and saldo == None %}<p class="vacio">No hay indicadores financieros disponibles para esta selección.</p>{% endif %}
+{% elif informe %}
+<div class="cabecera flex"><h3>{{ informe.titulo }}</h3><div class="acciones flex">
+{% if "excel" in caps %}<a href="../informe/excel/?{{ parametros }}">Descargar Excel</a>{% endif %}
+{% if "pdf" in caps %}<a href="../informe/pdf/?{{ parametros }}">Descargar PDF</a>{% endif %}</div></div>
+<div class="tabla" tabindex="0"><table><thead><tr>{% for col in informe.columnas %}<th>{{ col.titulo }}</th>{% endfor %}</tr></thead>
+<tbody>{% for f in informe.filas %}<tr class="{{ f.clase }}">{% for valor in f.celdas %}<td>{{ valor|default_if_none:"" }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% elif pagina %}<div class="tabla fichas" tabindex="0"><table><thead><tr>{% for col in columnas %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+<tbody>{% for fila in pagina %}<tr>{% for nombre,valor in fila %}<td><span class="etiqueta">{{ nombre }}</span>{% if nombre == "Fecha" %}{{ valor|date:"d/m/Y" }}{% elif nombre == "USD" or nombre == "VES" or nombre == "Saldo" or nombre == "Monto" %}{{ valor|floatformat:"2g" }}{% else %}{{ valor|default_if_none:"—" }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% include "regiones/paginas.html" %}
+{% else %}<p class="vacio">No hay registros para esta selección.</p>{% endif %}
+{% endblock %}

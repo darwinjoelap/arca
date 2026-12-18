@@ -1,0 +1,4 @@
+{% if pagina.has_other_pages %}<nav class="paginador flex" aria-label="Páginas">
+{% if pagina.has_previous %}<a href="{% if casa %}{% querystring fila=pagina.previous_page_number %}{% else %}{% querystring pagina=pagina.previous_page_number %}#directorio{% endif %}">← Anterior</a>{% endif %}
+<span>{{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+{% if pagina.has_next %}<a href="{% if casa %}{% querystring fila=pagina.next_page_number %}{% else %}{% querystring pagina=pagina.next_page_number %}#directorio{% endif %}">Siguiente →</a>{% endif %}</nav>{% endif %}

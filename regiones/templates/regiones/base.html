@@ -1,0 +1,35 @@
+{% load static %}<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% firstof titulo region.nombre "Supervisión" %} · ARCADEO</title>
+
+<link rel="stylesheet" href="{% static 'vendor/fuentes/fuentes.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/arca.css' %}">
+<link rel="stylesheet" href="{% static 'css/regional.css' %}">
+<script defer src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script defer src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
+</head>
+<body class="regional">
+<a class="visually-hidden-focusable" href="#principal">Ir al contenido</a>
+<header class="barra"><div class="ancho flex">
+<a class="marca flex" href="/regional/"><img src="{% static 'img/isotipo-claro.png' %}" alt="" width="35" height="35"> ARCADEO</a>
+<nav class="flex" aria-label="Principal">
+<a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}" {% if not recurso and not casa %}aria-current="page"{% endif %}><i class="bi bi-grid"></i> Panel</a>
+{% if "observar" in caps %}<a href="/regional/{% if region %}?region={{ region.pk }}{% endif %}#directorio"><i class="bi bi-buildings"></i> Casas</a>{% endif %}
+{% if region and "catalogo" in caps %}<a href="/regional/{{ region.pk }}/catalogo/" {% if recurso == "catalogo" %}aria-current="page"{% endif %}>Catálogo</a>{% endif %}
+{% if region and "delegar" in caps %}<a href="/regional/{{ region.pk }}/usuarios/" {% if recurso == "usuarios" or recurso == "tipos" %}aria-current="page"{% endif %}>Equipo</a>{% endif %}
+{% if user.is_superuser %}<a href="/plataforma/">Plataforma</a><a href="/admin/regiones/region/">Regiones</a>{% endif %}
+</nav>
+<div class="flex identidad"><span class="avatar">{{ user.username|first|upper }}</span><span>{{ user.username }}</span>
+<form action="/cuentas/logout/" method="post">{% csrf_token %}<button title="Cerrar sesión" aria-label="Cerrar sesión"><i class="bi bi-box-arrow-right"></i></button></form></div>
+</div></header>
+<main class="ancho" id="principal">{% block principal %}{% endblock %}</main>
+<div class="cargando" role="status" hidden>Procesando…</div>
+<script>
+const aviso = document.querySelector('.cargando');
+document.addEventListener('submit', () => { aviso.hidden = false; });
+window.addEventListener('pageshow', () => { aviso.hidden = true; });
+</script>
+</body></html>

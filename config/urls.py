@@ -5,9 +5,10 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from core import views as core_views
-from regiones.views import asociar
+from regiones.views import asociar, catalogo_local
 
 urlpatterns = [
+    path("organizacion/catalogo/", catalogo_local),
     path("regional/", include("regiones.urls")),
     path("organizacion/catalogo/<int:concepto_id>/<int:partida_id>/", asociar),
     path("salud/", core_views.salud, name="salud"),

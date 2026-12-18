@@ -15,12 +15,13 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 - [x] Introducir región opcional y accesos separados, sin asignación automática.
 - [x] Preparar observador, control de host, catálogo regional y consulta por período.
 - [x] Probar actualizaciones en PostgreSQL y repetir auditoría.
-- [ ] Confirmar alcance personal de soporte y política para asociaciones históricas.
+- [x] Confirmar alcance personal de soporte y política para asociaciones históricas.
 
 ## Día 3 — Dashboard regional y directorio visual de casas
 
-- [ ] Mostrar solo casas autorizadas, navegación por capacidades y estados de acceso.
-- [ ] Completar consulta paginada, adopción local desde la interfaz.
+- [x] Mostrar solo casas autorizadas, navegación por capacidades y estados de acceso.
+- [x] Completar consulta paginada, gestión de tipos y usuarios, adopción local con vigencias retroactivas.
+- [x] Comprobar panel, directorio y observador en Chrome con tres tamaños de ventana.
 - [ ] Validar en navegador accesos, revocación, exportaciones y flujos de claves.
 
 ## Día 4 — Supervisión, comparaciones y reportes consolidados

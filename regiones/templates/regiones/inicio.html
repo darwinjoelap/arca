@@ -1,10 +1,35 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><title>ARCADEO</title>
-<h1>{% if user.is_superuser %}Administración general{% else %}Supervisión regional{% endif %}</h1>
-{% if user.is_superuser %}<a href="/admin/regiones/region/">Regiones</a> · <a href="/plataforma/">Organizaciones</a> · <a href="/admin/core/usuario/">Plataforma</a>{% endif %}
-{% for region in regiones %}<h2>{{ region.nombre }}</h2>
-{% if user.is_superuser %}<a href="/regional/{{ region.pk }}/responsables/">Responsables</a>
-{% else %}<a href="/regional/{{ region.pk }}/tipos/">Tipos</a> · <a href="/regional/{{ region.pk }}/usuarios/">Usuarios</a> · <a href="/regional/{{ region.pk }}/catalogo/">Catálogo</a>{% endif %}
-{% endfor %}
-<h2>Consulta por organización</h2>
-{% for casa in casas %}<p>{{ casa.nombre }} · <a href="/regional/casas/{{ casa.pk }}/movimientos/">Movimientos</a> · <a href="/regional/casas/{{ casa.pk }}/cuentas/">Cuentas</a></p>{% endfor %}
-<form method="post" action="/cuentas/logout/">{% csrf_token %}<button>Salir</button></form></html>
+{% extends "regiones/base.html" %}{% block principal %}
+<div class="cabecera flex"><div><div class="rotulo">{% if user.is_superuser %}Administración general{% else %}Supervisión regional{% endif %}</div>
+<h1>{{ region.nombre|default:"Todas las regiones" }}</h1></div>
+<form class="flex filtros" method="get">
+{% for k,v in request.GET.items %}{% if k == "q" or k == "estado" or k == "orden" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+{% if regiones|length > 1 or user.is_superuser %}<label>Región<select name="region">{% if user.is_superuser %}<option value="">Todas</option>{% endif %}{% for r in regiones %}<option value="{{ r.pk }}" {% if r == region %}selected{% endif %}>{{ r.nombre }}</option>{% endfor %}</select></label>{% endif %}
+{% if "finanzas" in caps %}{% include "regiones/fecha.html" %}{% endif %}
+{% if "finanzas" in caps or regiones|length > 1 or user.is_superuser %}<button>Aplicar</button>{% endif %}</form></div>
+{% if user.is_superuser %}<div class="flex acciones"><a href="/admin/core/usuario/">Usuarios de plataforma</a>{% for r in regiones %}<a href="/regional/{{ r.pk }}/responsables/">Responsables · {{ r }}</a>{% endfor %}</div>{% endif %}
+{% if "observar" in caps %}
+{% include "regiones/metricas.html" %}
+<section id="directorio">
+<div class="cabecera flex"><div><h2>Directorio de casas <span class="cantidad">{{ pagina.paginator.count }}</span></h2></div>
+<form class="flex filtros" action="#directorio">
+{% if region %}<input type="hidden" name="region" value="{{ region.pk }}">{% endif %}
+<input type="hidden" name="desde" value="{{ desde|date:'Y-m-d' }}"><input type="hidden" name="hasta" value="{{ hasta|date:'Y-m-d' }}"><input type="hidden" name="moneda" value="{{ moneda }}">
+<input type="search" aria-label="Buscar por nombre" placeholder="Buscar casa…" name="q" value="{{ request.GET.q }}">
+<select name="estado" aria-label="Estado"><option value="">Todos los estados</option><option value="activa" {% if request.GET.estado == 'activa' %}selected{% endif %}>Activas</option><option value="inactiva" {% if request.GET.estado == 'inactiva' %}selected{% endif %}>Inactivas</option></select>
+<select name="orden" aria-label="Orden"><option value="asc">A – Z</option><option value="desc" {% if request.GET.orden == 'desc' %}selected{% endif %}>Z – A</option></select><button class="claro" aria-label="Filtrar casas"><i class="bi bi-sliders"></i> Filtrar</button></form></div>
+<div class="directorio">
+{% for c in pagina %}
+<article class="casa"><div class="flex"><span class="sello"><i class="bi bi-house-door"></i></span>
+<div class="nombre"><h3>{{ c.nombre }}</h3>{% if c.direccion %}<small>{% if c.esta_vigente or user.is_superuser %}{{ c.direccion|truncatechars:55 }}{% endif %}</small>{% endif %}</div>
+{% if c.esta_vigente %}<span class="estado">Activa</span>{% else %}<span class="estado baja">Inactiva</span>{% endif %}</div>
+{% if c.responsable %}<p class="responsable"><i class="bi bi-person"></i> {{ c.responsable }}</p>{% endif %}
+{% if c.flujo %}<div class="numeros"><div><small>Ingresos · {{ moneda }}</small><b>{{ c.flujo.ingresos|floatformat:"2g" }}</b></div><div><small>Egresos · {{ moneda }}</small><b>{{ c.flujo.egresos|floatformat:"2g" }}</b></div></div>{% endif %}
+{% if c.pendientes %}<small class="pendiente">{{ c.pendientes }} por rendir</small>{% endif %}
+<footer class="flex">{% if c.esta_vigente or user.is_superuser %}
+<a href="/regional/casas/{{ c.pk }}/resumen/{% querystring %}">Ver casa <i class="bi bi-arrow-right"></i></a>
+{% if "reportes" in caps and "finanzas" in caps %}<a href="/regional/casas/{{ c.pk }}/reportes/{% querystring %}"><i class="bi bi-file-earmark-bar-graph"></i> Reportes</a>{% endif %}
+{% else %}<small>Consulta suspendida</small>{% endif %}</footer></article>
+{% empty %}<div class="vacio">No hay casas que coincidan con estos filtros. <a href="{% querystring q=None estado=None pagina=None %}">Limpiar filtros</a></div>{% endfor %}</div>
+{% include "regiones/paginas.html" %}</section>
+{% else %}<p class="vacio">Tu perfil no incluye observación de casas. Usa las opciones de gestión habilitadas.</p>{% endif %}
+{% endblock %}

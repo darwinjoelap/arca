@@ -1,0 +1,10 @@
+<div class="metricas">
+{% if total != None %}<article class="metrica oscura"><div><i class="bi bi-buildings"></i> Casas de la región</div><strong>{{ total }}</strong><small>{{ activas }} activa{{ activas|pluralize:"s" }} · {{ inactivas }} inactiva{{ inactivas|pluralize:"s" }}</small></article>{% endif %}
+{% if ingresos != None %}<article class="metrica"><div><i class="bi bi-arrow-down-left"></i> Ingresos</div><strong>{{ ingresos|floatformat:"2g" }}</strong><small>{{ moneda }} · Del período</small></article>
+<article class="metrica"><div><i class="bi bi-arrow-up-right"></i> Egresos</div><strong>{{ egresos|floatformat:"2g" }}</strong><small>{{ moneda }} · Del período</small></article>{% endif %}
+{% if saldo != None %}<article class="metrica"><div><i class="bi bi-wallet2"></i> Fondos disponibles</div><strong>{{ saldo|floatformat:"2g" }}</strong><small>Saldo actual de cuentas en {{ moneda }}</small></article>{% endif %}
+{% if usuarios != None %}<article class="metrica"><div><i class="bi bi-people"></i> Usuarios</div><strong>{{ usuarios }}</strong><small>Con acceso activo</small></article>{% endif %}
+</div>
+{% if pendientes != None %}<div class="aviso flex"><i class="bi bi-{% if pendientes %}clock-history{% else %}check-circle{% endif %}"></i>
+{% if pendientes %}{{ pendientes }} anticipo{{ pendientes|pluralize:"s" }} por rendir{% else %}No hay anticipos pendientes de rendición{% endif %}
+{% if inactivas and "alertas" in caps %} · {{ inactivas }} casa{{ inactivas|pluralize:"s" }} sin acceso{% endif %}</div>{% endif %}

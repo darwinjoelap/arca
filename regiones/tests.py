@@ -253,3 +253,158 @@ class JerarquiaTests(TestCase):
         self.assertEqual(presupuesto.estado, "aprobado")
         self.assertEqual(PartidaPresupuestaria.objects.values().get(pk=linea.pk), antes)
         self.assertEqual(VinculoConcepto.objects.get().partida_id, self.partida.pk)
+
+    def test_directorio_y_filtros(self):
+        respuesta = self.client.get("/regional/", **CENTRO)
+        self.assertContains(respuesta, "Directorio de casas")
+        self.assertContains(respuesta, "Primera")
+        self.assertContains(respuesta, "Segunda")
+        self.assertNotContains(respuesta, "Tercera")
+        self.assertEqual(respuesta.context["usuarios"], 1)
+        self.assertNotContains(self.client.get("/regional/?q=prim", **CENTRO), "Segunda")
+        self.assertEqual(self.client.get(f"/regional/?region={self.s.pk}", **CENTRO).status_code, 404)
+        self.assertEqual(self.client.get("/regional/?moneda=XXX", **CENTRO).status_code, 400)
+
+    def test_paginacion_y_estado(self):
+        self.b.activa = False
+        self.b.save()
+        for i in range(10):
+            Organizacion.objects.create(nombre=f"Nueva {i}", slug=f"nueva-{i}", region=self.r)
+        r = self.client.get("/regional/?estado=activa&orden=desc", **CENTRO)
+        self.assertEqual(len(r.context["pagina"]), 9)
+        self.assertContains(r, "estado=activa&amp;orden=desc&amp;pagina=2")
+        r = self.client.get("/regional/?estado=inactiva", **CENTRO)
+        self.assertContains(r, "Segunda")
+        self.assertNotContains(r, "Ver casa")
+
+    def test_directorio_consultas_acotadas(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as pocas:
+            self.client.get("/regional/", **CENTRO)
+        for i in range(6):
+            crear_organizacion(nombre=f"Casa {i}", region=self.r, usuario_director="local", clave="prueba")
+        with CaptureQueriesContext(connection) as muchas:
+            self.client.get("/regional/", **CENTRO)
+        self.assertLessEqual(len(muchas), len(pocas) + 1)
+
+    def test_menu_delegado(self):
+        self.client.force_login(self.lector)
+        r = self.client.get(self.url(self.a, "resumen"), **CENTRO)
+        self.assertContains(r, "Movimientos")
+        for texto in ("Cuentas personales", "Presupuestos", "Reportes", "Equipo", "Catálogo"):
+            self.assertNotContains(r, texto)
+        self.assertEqual(self.client.get(self.url(self.a, "reportes"), **CENTRO).status_code, 403)
+        self.tipo.permisos = ["finanzas"]
+        self.tipo.save()
+        self.assertNotContains(self.client.get("/regional/", **CENTRO), "Primera")
+        self.assertEqual(self.client.get(self.url(self.a, "resumen"), **CENTRO).status_code, 403)
+
+    def test_soporte_personales_privados(self):
+        self.client.force_login(self.admin)
+        antes = RegistroAuditoria.objects.count()
+        url = self.url(self.c, "personales")
+        self.assertContains(self.client.get(url, **ADMIN), "Modo observador")
+        self.assertEqual(self.client.post(url, **ADMIN).status_code, 405)
+        self.assertEqual(RegistroAuditoria.objects.count(), antes)
+        self.assertTrue(AccesoTecnico.objects.filter(actor_id=self.admin.pk, casa_id=self.c.pk,
+                                                    accion__contains="personales").exists())
+
+    def test_objetos_de_otra_casa(self):
+        self.assertEqual(self.client.get(self.url(self.b) + f"?concepto={self.concepto.pk}", **CENTRO).status_code, 404)
+        self.assertEqual(self.client.get(self.url(self.a) + "?ejercicio=999", **CENTRO).status_code, 404)
+        self.assertEqual(self.client.get(self.url(self.a) + "?desde=2026-05-01&hasta=2026-01-01", **CENTRO).status_code, 400)
+
+    def test_formulario_usuarios_y_tipo(self):
+        url = f"/regional/{self.r.pk}/tipos/{self.tipo.pk}/"
+        r = self.client.get(url, **CENTRO)
+        self.assertContains(r, "Abrir casas en modo de lectura")
+        self.assertContains(r, 'value="observar" checked')
+        self.client.post(f"/regional/{self.r.pk}/usuarios/{self.acceso.pk}/",
+                         {"tipo": self.tipo.pk, "responsable": "on", "is_superuser": "on"}, **CENTRO)
+        self.acceso.refresh_from_db()
+        self.assertFalse(self.acceso.activo or self.acceso.responsable or self.acceso.usuario.is_superuser)
+
+    def test_adopcion_concepto_nuevo(self):
+        self.client.force_login(self.director.user)
+        url = "/organizacion/catalogo/"
+        self.assertContains(self.client.get(url, **CASA), "Material")
+        datos = {"partida": self.partida.pk, "nuevo": "Papelería", "desde": "2023-03-01"}
+        self.assertEqual(self.client.post(url, datos, **CASA).status_code, 302)
+        v = VinculoConcepto.objects.get()
+        self.assertEqual(v.desde, date(2023, 3, 1))
+        self.assertEqual(v.concepto.organizacion, self.a)
+        self.assertEqual(v.concepto.tipo, "egreso")
+        self.assertContains(self.client.post(url, datos, **CASA), "Ya existe")
+        self.assertEqual(VinculoConcepto.objects.count(), 1)
+        self.assertFalse(PartidaPresupuestaria.objects.exists())
+        self.client.force_login(self.jefe)
+        self.assertContains(self.client.get(f"/regional/{self.r.pk}/catalogo/", **CENTRO), "Primera")
+
+    def test_adopcion_rechaza_ajenos(self):
+        otra = PartidaRegional.objects.create(region=self.s, tipo="egreso", nombre="Otra", moneda="USD")
+        self.client.force_login(self.director.user)
+        self.client.post("/organizacion/catalogo/", {"partida": otra.pk, "nuevo": "Ajeno", "desde": "2025-01-01"}, **CASA)
+        self.assertFalse(Concepto.objects.filter(nombre="Ajeno").exists())
+        self.assertFalse(VinculoConcepto.objects.exists())
+
+    def test_vigencias_y_clasificacion(self):
+        from cambio.models import TasaCambio
+        from finanzas.models import Cuenta
+        from .services import clasificar
+        caja = Caja.objects.create(organizacion=self.a, nombre="Principal")
+        cuenta = Cuenta.objects.create(organizacion=self.a, caja=caja, nombre="Banco", moneda="USD")
+        ej = Ejercicio.objects.create(organizacion=self.a, nombre="2025", fecha_inicio=date(2025,1,1), fecha_fin=date(2025,12,31))
+        tasa = TasaCambio.objects.create(fecha=date(2025,1,1), valor=10, fuente="manual")
+        for n in (1, 2, 3):
+            Movimiento.objects.create(organizacion=self.a, caja=caja, cuenta=cuenta, ejercicio=ej, tasa=tasa,
+                                      concepto=self.concepto, numero_vale=n, monto=tasa.valor, fecha=date(2025,n,1),
+                                      tipo="egreso", registrado_por=self.director.user)
+        antes = list(Movimiento.objects.order_by("pk").values())
+        otra = PartidaRegional.objects.create(region=self.r, nombre="Segunda", tipo="egreso", moneda="USD")
+        vincular(self.director, self.concepto.pk, otra.pk, date(2025,3,1))
+        vincular(self.director, self.concepto.pk, self.partida.pk, date(2025,2,1))
+        for fecha in (date(2025,2,1), date(2025,2,15)):
+            with self.assertRaises(ValidationError):
+                vincular(self.director, self.concepto.pk, self.partida.pk, fecha)
+        clasificados = clasificar(Movimiento.objects.all(), self.a).order_by("fecha")
+        self.assertEqual(list(clasificados.values_list("partida_regional", flat=True)), [None, self.partida.pk, otra.pk])
+        self.assertEqual(list(Movimiento.objects.order_by("pk").values()), antes)
+        r = self.client.get("/regional/?desde=2025-01-01&hasta=2025-03-01&moneda=VES", **CENTRO)
+        self.assertEqual(r.context["egresos"], 300)
+        self.assertIsNone(r.context.get("saldo"))
+        self.assertEqual(self.client.get("/regional/", **CENTRO).context["saldo"], -30)
+
+    def test_reportes_y_permisos_por_formato(self):
+        self.tipo.permisos = ["observar", "finanzas", "reportes", "pdf"]
+        self.tipo.save()
+        self.client.force_login(self.lector)
+        r = self.client.get(self.url(self.a, "reportes"), **CENTRO)
+        self.assertContains(r, "Descargar PDF")
+        self.assertNotContains(r, "Descargar Excel")
+        self.assertEqual(self.client.get(self.url(self.a, "informe/excel"), **CENTRO).status_code, 403)
+
+    def test_consulta_personal_por_miembro(self):
+        self.client.force_login(self.admin)
+        url = self.url(self.a, "personales") + f"?miembro={self.director.pk}"
+        self.assertContains(self.client.get(url, **ADMIN), "Saldo personal actual")
+        otro = self.url(self.b, "personales") + f"?miembro={self.director.pk}"
+        self.assertEqual(self.client.get(otro, **ADMIN).status_code, 404)
+
+    def test_asociacion_director_sin_editar_presupuesto(self):
+        self.client.force_login(self.director.user)
+        r = self.client.post("/organizacion/catalogo/", {"partida": self.partida.pk,
+                             "concepto": self.concepto.pk, "desde": "2022-03-01"}, **CASA)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(VinculoConcepto.objects.get().desde, date(2022, 3, 1))
+        self.assertEqual(Concepto.objects.count(), 1)
+        self.assertFalse(Presupuesto.objects.exists())
+
+    def test_catalogo_sin_delegacion_administrativa(self):
+        self.tipo.permisos = ["catalogo"]
+        self.tipo.save()
+        self.client.force_login(self.lector)
+        ruta = f"/regional/{self.r.pk}/catalogo/"
+        self.assertContains(self.client.get(ruta, **CENTRO), "Catálogo de partidas")
+        self.assertEqual(self.client.get(self.url(self.a), **CENTRO).status_code, 403)
+        self.assertEqual(self.client.get(f"/regional/{self.r.pk}/usuarios/", **CENTRO).status_code, 403)

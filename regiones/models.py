@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -27,6 +28,9 @@ class TipoRegional(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["region", "nombre"], name="tipo_por_region")]
+
+    def __str__(self):
+        return self.nombre
 
     def clean(self):
         if not isinstance(self.permisos, list) or any(p not in PERMISOS for p in self.permisos):
@@ -75,10 +79,24 @@ class PartidaRegional(models.Model):
 
 
 class VinculoConcepto(models.Model):
-    concepto = models.OneToOneField(Concepto, on_delete=models.PROTECT)
+    desde = models.DateField(default=timezone.localdate)
+    concepto = models.ForeignKey(Concepto, on_delete=models.PROTECT)
     partida = models.ForeignKey(PartidaRegional, on_delete=models.PROTECT)
 
+    class Meta:
+        ordering = ["-desde"]
+        constraints = [
+            models.UniqueConstraint(fields=["concepto", "desde"], name="vigencia_unica_por_concepto"),
+        ]
+
     def clean(self):
+        if self.pk:
+            raise ValidationError("El historial es inmutable.")
+        otros = VinculoConcepto.objects.filter(concepto=self.concepto)
+        anterior = otros.filter(desde__lt=self.desde).first()
+        siguiente = otros.filter(desde__gt=self.desde).last()
+        if any(v and v.partida_id == self.partida_id for v in (anterior, siguiente)):
+            raise ValidationError("La asociación ya cubre este intervalo.")
         casa = self.concepto.organizacion
         p = self.partida
         if (not p.activa or p.region_id != casa.region_id or p.tipo != self.concepto.tipo

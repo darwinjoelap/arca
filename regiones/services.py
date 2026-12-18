@@ -28,7 +28,7 @@ def permisos(usuario, region_id):
     if not usuario.is_active or usuario.debe_cambiar_clave or usuario.organizacion_cuenta_id:
         raise PermissionDenied
     if usuario.is_superuser:
-        return set(PERMISOS) - {"catalogo", "personales"}
+        return set(PERMISOS) - {"catalogo"}
     acceso = AccesoRegional.objects.select_related("tipo").filter(
         usuario=usuario, activo=True, region_id=region_id, region__activa=True).first()
     if not acceso or usuario.is_staff:
@@ -63,11 +63,24 @@ def comparar(usuario, region_id, ids, desde, hasta, moneda):
 
 
 @transaction.atomic
-def vincular(membresia, concepto_id, partida_id):
+def vincular(membresia, concepto_id, partida_id, desde=None):
     membresia.refresh_from_db()
     casa = membresia.organizacion
-    if not membresia.tiene_permiso("administrar") or not casa.esta_vigente or not casa.region_id or not casa.region.activa:
+    if not membresia.activa or not membresia.es_dueno or not casa.esta_vigente or not casa.region_id or not casa.region.activa:
         raise PermissionDenied
     concepto = get_object_or_404(Concepto.objects.select_for_update(), pk=concepto_id, organizacion=casa)
     partida = get_object_or_404(PartidaRegional.objects.select_for_update(), pk=partida_id, region=casa.region, activa=True)
-    return VinculoConcepto.objects.create(concepto=concepto, partida=partida)
+    datos = {"desde": desde} if desde else {}
+    return VinculoConcepto.objects.create(concepto=concepto, partida=partida, **datos)
+
+
+def clasificar(movimientos, casa):
+    """Una clasificación por fecha, sin joins que multipliquen importes."""
+    from django.db.models import OuterRef, Subquery
+
+    eventos = VinculoConcepto.objects.filter(
+        concepto_id=OuterRef("concepto_id"), concepto__organizacion=casa,
+        partida__region_id=casa.region_id, desde__lte=OuterRef("fecha"),
+    ).order_by("-desde")
+    return movimientos.filter(organizacion=casa).annotate(
+        partida_regional=Subquery(eventos.values("partida_id")[:1]))

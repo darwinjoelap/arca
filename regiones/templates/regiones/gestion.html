@@ -1,5 +1,23 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><title>Gestión regional</title>
-<a href="/regional/">Volver</a><h1>{{ region.nombre }} · {{ recurso|capfirst }}</h1>
-{% if clave %}<p>Contraseña temporal de un solo uso <code>{{ clave }}</code></p>{% endif %}
-<form method="post">{% csrf_token %}{{ form.as_p }}<button>Guardar</button></form>
-{% for obj in objetos %}<p><a href="/regional/{{ region.pk }}/{{ recurso }}/{{ obj.pk }}/">{{ obj.nombre|default_if_none:"" }} {{ obj.usuario.username }} · Editar</a></p>{% endfor %}</html>
+{% extends "regiones/base.html" %}{% block principal %}
+<div class="rotulo">{{ region.nombre }}</div>
+<div class="cabecera flex"><h1>{% if recurso == "catalogo" %}Catálogo de partidas{% elif recurso == "tipos" %}Tipos y permisos{% elif recurso == "responsables" %}Responsables regionales{% else %}Usuarios regionales{% endif %}</h1>
+{% if "delegar" in caps %}<div class="flex acciones"><a href="/regional/{{ region.pk }}/usuarios/">Usuarios</a><a href="/regional/{{ region.pk }}/tipos/">Tipos y permisos</a></div>{% endif %}</div>
+{% if clave %}<div class="aviso" role="status">Copia la contraseña temporal ahora. Solo se muestra una vez. <code>{{ clave }}</code></div>
+{% elif request.GET.guardado %}<div class="aviso" role="status">Cambios guardados.</div>{% endif %}
+<div class="gestion"><section class="panel"><div class="flex cabecera"><h2>Registros</h2><a href="/regional/{{ region.pk }}/{{ recurso }}/">+ Nuevo</a></div>
+{% for obj in objetos %}<article class="linea"><a href="/regional/{{ region.pk }}/{{ recurso }}/{{ obj.pk }}/">{{ obj.nombre }}{{ obj.usuario.username }} <i class="bi bi-pencil"></i></a>
+{% if recurso == "catalogo" %}<small>{{ obj.get_tipo_display }} · {% if obj.activa %}Activa{% else %}Inactiva{% endif %} · {% if obj.todas %}Todas las casas{% else %}Casas seleccionadas{% endif %}</small>
+{% if obj.referencia != None %}<b>{{ obj.moneda }} {{ obj.referencia|floatformat:"2g" }}</b>{% endif %}
+<small>Incorporada por {{ obj.adopciones|join:", "|default:"ninguna casa" }}</small>
+{% elif recurso == "tipos" %}<small>{{ obj.permisos|length }} permisos</small>
+{% else %}<small>{{ obj.tipo.nombre|default:"Responsable" }} · {% if obj.activo %}Activo{% else %}Inactivo{% endif %}</small>{% endif %}</article>
+{% empty %}<p>Crea el primer registro con el formulario.</p>{% endfor %}</section>
+<section class="panel"><h2>{% if editando %}Editar{% else %}Nuevo registro{% endif %}</h2>
+<form method="post" class="edicion">{% csrf_token %}{{ form.non_field_errors }}
+{% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}<div>{{ field.errors }}
+{% if field.name == "permisos" %}
+<p>Para abrir una casa habilita la observación y los permisos de consulta correspondientes.</p>
+{% for grupo, opciones, i in grupos %}<fieldset><legend>{{ grupo }}</legend>{% for opcion in opciones %}<label><input type="checkbox" name="permisos" value="{{ opcion.value }}" {% if opcion.selected %}checked{% endif %}> {{ opcion.label }}</label>{% endfor %}</fieldset>{% endfor %}
+{% elif field.field.widget.input_type == "checkbox" and field.name != "casas" %}<label>{{ field }} {{ field.label }}</label>
+{% else %}{{ field.label_tag }}{{ field }}{% endif %}</div>{% endif %}{% endfor %}
+<button>Guardar cambios</button></form></section></div>{% endblock %}

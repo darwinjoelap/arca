@@ -2,7 +2,7 @@
 
 ## Arquitectura y decisiones
 
-Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-56 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
+Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-58 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
 
 Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve identidad, permisos y bitácora. organizaciones administra membresías, ejercicios y plataforma. finanzas concentra el libro y los traslados. presupuestos, reportes, inventario y personal mantienen sus propias reglas. cambio administra tasas y sync recibe movimientos con o sin conexión. Mantener las reglas en servicios compartidos por las distintas vías de entrada.
 
@@ -19,10 +19,16 @@ Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve ident
 
 - Mantener una sola base. Las organizaciones sin región siguen operativas. Nunca asignarlas por defecto ni deducir una región del dominio.
 - Validar el host y el usuario en regiones/middleware.py y la membresía local en core/middleware.py. Conservar las cookies por host. No enviar tokens o credenciales en enlaces.
-- El observador vive en el origen de plataforma o región, sin membresía ficticia. Exigir en servidor observar y permiso específico. Solo GET y HEAD. Usar proyecciones de campos explícitos y registrar acceso administrativo en AccesoTecnico, sin importes ni datos personales.
+- El administrador general puede consultar también cuentas personales. El observador vive en el origen de plataforma o región, sin membresía ficticia. Exigir en servidor observar y permiso específico. Solo GET y HEAD. Usar proyecciones de campos explícitos y registrar acceso administrativo en AccesoTecnico, sin importes ni datos personales.
 - Solo un responsable puede administrar tipos y cuentas de su región. Filtrar formularios por región. Nunca tomar del cliente el actor, la región efectiva, la condición de responsable o permisos de plataforma.
-- El catálogo permite publicar referencias. La administración local decide vincular conceptos existentes. No alterar PartidaPresupuestaria, su importe o su aprobación al vincular.
+- El catálogo permite publicar referencias. Solo el director puede vincular conceptos existentes o crearlos desde el catálogo. Guardar vigencias inmutables por concepto y fecha. Para clasificar históricos usar regiones.services.clasificar sobre movimientos ya autorizados. No alterar PartidaPresupuestaria, su importe o su aprobación al vincular.
 - Probar dos regiones, revocación, host incorrecto, sesiones ajenas y exportaciones por formato. Comprobar además la suite local existente y migración de casas sin asignar.
+
+## Interfaz regional
+
+- Reutilizar Bootstrap, iconos, tipografías y recursos estáticos locales. Revisar el centro en tres tamaños con datos de prueba aislados.
+- Filtrar por permisos antes de agregar. Separar flujos del intervalo en moneda convertida y saldos actuales de cuentas en moneda original. Mantener consultas agrupadas y comprobar el coste al agregar casas.
+- En móvil usar fichas etiquetadas para los movimientos. No agregar botones operativos al observador. Los enlaces de descarga exigen autorización independiente por formato.
 
 ## Validación local
 

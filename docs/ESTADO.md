@@ -2,6 +2,17 @@
 
 Se trabaja por fases, como en Edumia: una fase se cierra aquí antes de abrir la siguiente.
 
+## Día 3 de ARCADEO · 18 de diciembre de 2026
+
+- [x] Recuperación local del día 2 en dd7a4f9. Línea base de 259 pruebas en PostgreSQL 18 aislado. Resultado final de 273 aprobadas en 15,782 s, 14 nuevas, cero fallos. Migración regiones.0002 aplicada en aislamiento y sin cambios pendientes. Persisten W005, W021, auth.W004 silenciada y el aviso de staticfiles local.
+- [x] Panel por región con casas vigentes e inactivas, usuarios, flujos, saldo nativo y anticipos. Las consultas se agrupan por casa. El directorio conserva filtros y muestra nueve casas por página. El resumen financiero excluye casas inactivas.
+- [x] Observador HTML, filtros por sección, paginación y estado de ingresos y egresos en pantalla, PDF y Excel. El soporte también consulta cuentas personales mediante el registro técnico privado. No se crearon permisos de escritura ni membresías para observar.
+- [x] Formularios regionales de usuarios, tipos y catálogo. Desde /organizacion/catalogo/ el director puede crear o vincular un concepto y ver su historial. Para elegir montos se conserva el editor local de presupuestos en borrador.
+- [x] Historial de vigencias por concepto y fecha. Se verificaron clasificación retroactiva, ausencia de duplicados y conservación de los registros originales. Las asociaciones previas sin fecha toman la fecha local al aplicar la migración. Revisar este criterio antes de migrar datos reales.
+- [x] Chrome local con datos ficticios en PostgreSQL temporal. Panel, directorio, observador, usuarios, tipos, catálogo regional y reportes en 1440 × 990, 820 × 1180 y 390 × 844. Se verificó búsqueda y regreso a la selección. En móvil se sustituyó la tabla de movimientos por fichas. [Capturas del día 3](capturas-dia3/).
+- [ ] Día 4. Completar conciliación de partidas, ejecución consolidada, comparaciones, tendencias, alertas y exportaciones entre casas. La clasificación temporal está disponible como servicio. No se muestran resultados simulados.
+- [ ] Continuar pruebas de autenticación real, flujos de credenciales y adopción local en navegador. Las capturas usan sesión de prueba y no validan DNS o TLS.
+
 ## Día 2 de ARCADEO · 18 de diciembre de 2026
 
 - [x] Punto de recuperación local 6a5c697. La línea base volvió a aprobar 234 pruebas en PostgreSQL 18.
