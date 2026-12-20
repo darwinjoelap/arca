@@ -382,13 +382,19 @@ class PanelDePlataformaTests(DosOrganizacionesMixin, TestCase):
         r = self.client.post(url, datos)
         self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["adminform"].form.errors)
         self.org_a.refresh_from_db()
+        self.assertFalse(self.org_a.director_ve_cuentas_personales)
+        self.entrar("dir_a")
+        url = reverse("organizaciones:privacidad")
+        datos = {"general": "on", "revision": 0, "clave_actual": CLAVE}
+        self.assertEqual(self.client.post(url, datos).status_code, 302)
+        self.org_a.refresh_from_db()
         self.assertTrue(self.org_a.director_ve_cuentas_personales)
         registro = RegistroAuditoria.objects.get(accion="visibilidad_cuentas")
         self.assertEqual(registro.organizacion, self.org_a)
-        self.assertEqual(registro.usuario, self.root)
+        self.assertEqual(registro.usuario, self.dueno_a.user)
         self.assertIn("ENCENDIDA", registro.descripcion)
 
-        # Guardar otra vez sin cambiar el interruptor no agrega un registro.
+        datos["revision"] = 1  # Guardar sin cambios no agrega otro registro.
         self.client.post(url, datos)
         self.assertEqual(RegistroAuditoria.objects.filter(accion="visibilidad_cuentas").count(), 1)
 
@@ -694,11 +700,11 @@ class SupervisionTotalTests(DosOrganizacionesMixin, TestCase):
         self.assertEqual(self.client.post(reverse("organizaciones:tasa"), {"fecha": "2026-01-01", "valor": "1"}).status_code, 403)
         self.assertEqual(self.client.post(reverse("organizaciones:configuracion")).status_code, 403)
 
-    def test_cuentas_personales_solo_con_la_supervision_de_la_plataforma(self):
+    def test_supervision_general_no_incluye_cuentas_personales(self):
         from django.urls import reverse
         self.assertEqual(self.client.get(reverse("personal:reporte_cuentas")).status_code, 403)
         Organizacion.objects.filter(pk=self.org_a.pk).update(director_ve_cuentas_personales=True)
-        self.assertEqual(self.client.get(reverse("personal:reporte_cuentas")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("personal:reporte_cuentas")).status_code, 403)
 
     def test_otra_organizacion_sigue_cerrada(self):
         self.assertFalse(Membresia.objects.filter(organizacion=self.org_b, user=self.vicario.user).exists())

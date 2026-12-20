@@ -9,16 +9,16 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe, require_http_methods
 
-from core.models import Usuario, normalizar_usuario
+from django.views.decorators.debug import sensitive_post_parameters
 from finanzas.models import Concepto
 from django.db.models import Q
 from django.utils import timezone
 from django.shortcuts import redirect
 from organizaciones.models import Organizacion
-from organizaciones.services import clave_temporal
+from .equipo import equipo
 from reportes.exportar import a_excel, a_pdf
 from reportes.services import estado_ingresos_egresos
-from .models import AccesoRegional, PartidaRegional, Region, TipoRegional, VinculoConcepto
+from .models import PartidaRegional, Region, VinculoConcepto
 from .services import autorizar, casa_visible, permisos, vincular
 
 
@@ -43,27 +43,6 @@ def informe(request, casa_id, formato):
     return HttpResponse(exportar(reporte, casa, request.user.username), content_type=mime)
 
 
-class TipoForm(forms.ModelForm):
-    permisos = forms.MultipleChoiceField(widget=forms.CheckboxSelectMultiple, required=False, choices=[
-        ("Supervisión", [("observar", "Abrir casas en modo de lectura"),
-                         ("finanzas", "Consultar ingresos, egresos, cuentas y arqueos"),
-                         ("movimientos", "Ver movimientos individuales"),
-                         ("personales", "Consultar las cuentas personales de los miembros")]),
-        ("Operación", [("inventario", "Ver artículos del inventario"),
-                       ("anticipos_cuotas", "Consultar anticipos y cuotas"),
-                       ("presupuestos", "Consultar presupuestos y partidas"),
-                       ("catalogo", "Publicar y administrar partidas regionales")]),
-        ("Informes", [("reportes", "Consultar reportes financieros"),
-                      ("pdf", "Descargar reportes PDF"), ("excel", "Descargar reportes Excel"),
-                      ("comparar", "Comparar casas"), ("estadisticas", "Ver estadísticas consolidadas"),
-                      ("alertas", "Ver alertas regionales")]),
-    ])
-
-    class Meta:
-        model = TipoRegional
-        fields = ["nombre", "permisos"]
-
-
 class CatalogoForm(forms.ModelForm):
     casas = forms.ModelMultipleChoiceField(queryset=Organizacion.objects.none(), required=False,
                                             widget=forms.CheckboxSelectMultiple, label="Casas destinatarias")
@@ -74,89 +53,44 @@ class CatalogoForm(forms.ModelForm):
         fields = ["nombre", "descripcion", "tipo", "referencia", "moneda", "todas", "casas", "activa"]
 
 
-class CuentaForm(forms.Form):
-    usuario = forms.CharField(max_length=150, required=False)
-    tipo = forms.ModelChoiceField(queryset=TipoRegional.objects.none(), required=False)
-    activo = forms.BooleanField(required=False)
-
-
 @never_cache
 @login_required
+@sensitive_post_parameters("clave_actual")
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def gestionar(request, region_id, recurso, pk=None):
-    region = get_object_or_404(Region, pk=region_id, activa=True)
-    responsable = recurso == "responsables"
-    if responsable:
-        if not request.user.is_superuser:
-            raise PermissionDenied
-    else:
-        autorizar(request.user, region_id, "catalogo" if recurso == "catalogo" else "delegar")
-    datos = request.POST if request.method == "POST" else None
-    clave = None
-    if recurso in ("tipos", "catalogo"):
-        modelo, formulario = (TipoRegional, TipoForm) if recurso == "tipos" else (PartidaRegional, CatalogoForm)
-        objetos = modelo.objects.filter(region=region)
-        obj = get_object_or_404(objetos, pk=pk) if pk else modelo(region=region)
-        form = formulario(datos, instance=obj)
-        if recurso == "catalogo":
-            form.fields["casas"].queryset = Organizacion.objects.filter(region=region)
-            if pk:
-                form.fields["tipo"].disabled = True
-        if form.is_valid():
-            if objetos.exclude(pk=pk).filter(nombre__iexact=obj.nombre, **(
-                    {"tipo": obj.tipo} if recurso == "catalogo" else {})).exists():
-                form.add_error("nombre", "Nombre ya utilizado.")
-            else:
-                form.save()
-                return redirect(f"/regional/{region.pk}/{recurso}/?guardado=1")
-    elif recurso in ("usuarios", "responsables"):
-        objetos = AccesoRegional.objects.filter(region=region, responsable=responsable)
-        obj = get_object_or_404(objetos, pk=pk) if pk else AccesoRegional(region=region, responsable=responsable)
-        form = CuentaForm(datos, initial={"activo": obj.activo, "tipo": obj.tipo_id})
-        form.fields["tipo"].queryset = TipoRegional.objects.filter(region=region)
-        form.fields["tipo"].required = not responsable
-        form.fields["usuario"].required = not pk
-        if pk:
-            form.fields["usuario"].disabled = True
-            form.initial["usuario"] = obj.usuario.username
-        if responsable:
-            form.fields["tipo"].widget = forms.HiddenInput()
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    if not pk:
-                        clave = clave_temporal()
-                        usuario = Usuario(username=normalizar_usuario(form.cleaned_data["usuario"]), debe_cambiar_clave=True)
-                        usuario.set_password(clave)
-                        usuario.full_clean()
-                        usuario.save()
-                        obj.usuario = usuario
-                    obj.tipo = None if responsable else form.cleaned_data["tipo"]
-                    obj.activo = form.cleaned_data["activo"]
-                    obj.full_clean()
-                    obj.save(update_fields=["activo", "tipo"] if pk else None)
-                    if pk:
-                        return redirect(f"/regional/{region.pk}/{recurso}/?guardado=1")
-            except (ValidationError, IntegrityError):
-                clave = None
-                form.add_error(None, "Cuenta o asignación no disponible.")
-    else:
+    if (recurso not in ("usuarios", "tipos", "responsables", "catalogo", "contactos", "perfiles")
+            or not 0 < region_id < 2**63 or (pk is not None and not 0 < pk < 2**63)):
         raise Http404
-    if recurso == "catalogo":
-        adopciones = {}
-        for partida_id, nombre in VinculoConcepto.objects.filter(
-                partida__region=region, concepto__organizacion__region=region
-        ).order_by().values_list("partida_id", "concepto__organizacion__nombre").distinct():
-            adopciones.setdefault(partida_id, []).append(nombre)
-        for item in objetos:
-            item.adopciones = adopciones.get(item.pk, [])
-    if recurso in ("usuarios", "responsables"):
-        objetos = objetos.select_related("usuario", "tipo")
-    grupos = form.fields["permisos"].widget.optgroups("permisos", form["permisos"].value() or []) if recurso == "tipos" else []
-    return render(request, "regiones/gestion.html", {"form": form, "grupos": grupos, "objetos": objetos,
-                  "region": region, "recurso": recurso, "clave": clave, "editando": pk,
-                  "caps": permisos(request.user, region.pk)})
+    datos = request.POST if request.method == "POST" else None
+    regiones = Region.objects.select_for_update() if datos is not None else Region.objects.all()
+    if not request.user.is_superuser:
+        regiones = regiones.filter(activa=True)
+    region = get_object_or_404(regiones, pk=region_id)
+    if recurso != "catalogo":
+        return equipo(request, region, recurso, pk, datos)
+    autorizar(request.user, region_id, "catalogo")
+    objetos = PartidaRegional.objects.filter(region=region)
+    obj = get_object_or_404(objetos, pk=pk) if pk else PartidaRegional(region=region)
+    form = CatalogoForm(datos, instance=obj)
+    form.fields["casas"].queryset = Organizacion.objects.filter(region=region)
+    if pk:
+        form.fields["tipo"].disabled = True
+    if form.is_valid():
+        if objetos.exclude(pk=pk).filter(nombre__iexact=obj.nombre, tipo=obj.tipo).exists():
+            form.add_error("nombre", "Nombre ya utilizado.")
+        else:
+            form.save()
+            return redirect(f"/regional/{region.pk}/catalogo/?guardado=1")
+    adopciones = {}
+    for partida_id, nombre in VinculoConcepto.objects.filter(
+            partida__region=region, concepto__organizacion__region=region
+    ).order_by().values_list("partida_id", "concepto__organizacion__nombre").distinct():
+        adopciones.setdefault(partida_id, []).append(nombre)
+    for item in objetos:
+        item.adopciones = adopciones.get(item.pk, [])
+    return render(request, "regiones/gestion.html", {"form": form, "objetos": objetos,
+                  "region": region, "recurso": recurso, "editando": pk, "caps": permisos(request.user, region.pk)})
 
 
 @login_required

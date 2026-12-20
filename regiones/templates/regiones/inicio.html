@@ -28,6 +28,7 @@
 <footer class="flex">{% if c.esta_vigente or user.is_superuser %}
 <a href="/regional/casas/{{ c.pk }}/resumen/{% querystring %}">Ver casa <i class="bi bi-arrow-right"></i></a>
 {% if "reportes" in caps and "finanzas" in caps %}<a href="/regional/casas/{{ c.pk }}/reportes/{% querystring %}"><i class="bi bi-file-earmark-bar-graph"></i> Reportes</a>{% endif %}
+{% elif "personales" in caps %}<a href="/regional/casas/{{ c.pk }}/personales/{% querystring %}">Histórico personal</a>
 {% else %}<small>Consulta suspendida</small>{% endif %}</footer></article>
 {% empty %}<div class="vacio">No hay casas que coincidan con estos filtros. <a href="{% querystring q=None estado=None pagina=None %}">Limpiar filtros</a></div>{% endfor %}</div>
 {% include "regiones/paginas.html" %}</section>

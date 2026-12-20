@@ -1,0 +1,7 @@
+{% extends "regiones/base.html" %}{% block principal %}
+<div class="panel"><h1>Acceso inicial</h1>
+<p>Entrega la clave temporal a la persona identificada por un canal seguro. Se muestra una sola vez y debe cambiarse al iniciar sesión.</p>
+<p>Usuario · <strong>{{ usuario }}</strong></p>
+<p>Clave temporal · <code>{{ clave }}</code></p>
+<a href="/regional/{{ region.pk }}/{{ recurso }}/">Volver al directorio</a></div>
+{% endblock %}

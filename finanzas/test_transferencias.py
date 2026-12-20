@@ -179,6 +179,10 @@ class TransferenciasTests(Datos, TestCase):
             permisos=["observar", "estadisticas", "comparar", "finanzas", "reportes", "pdf"])
         acceso = AccesoRegional.objects.create(usuario=u, region=self.r, tipo=tipo)
         self.client.force_login(u)
+        self.assertEqual(self.informe(estado="inactiva").status_code, 403)
+        self.assertEqual(self.informe(estado="inactiva", formato="pdf/").status_code, 403)
+        tipo.permisos.append("transferencias")
+        tipo.save(update_fields=["permisos"])
         self.assertContains(self.informe(estado="inactiva"), "Uno (inactiva)")
         self.assertEqual(self.informe(estado="todas", formato="excel/").status_code, 403)
         acceso.activo = False

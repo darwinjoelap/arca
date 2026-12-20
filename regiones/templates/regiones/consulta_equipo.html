@@ -1,0 +1,12 @@
+{% extends "regiones/base.html" %}{% block principal %}
+<div class="rotulo">{{ region.nombre }}</div>
+{% if recurso == "perfiles" %}<h1>Tipos de miembro</h1>
+<section class="panel">{% for t in tipos %}<article class="linea"><b>{{ t.nombre }}</b>
+<small>Residencia · {{ t.residente|yesno:"Sí,No" }} · Acceso local · {{ t.acceso|yesno:"Sí,No" }}</small></article>{% endfor %}</section>
+{% else %}<h1>Datos de contacto</h1>
+{% if request.GET.guardado %}<p role="status">Contacto actualizado.</p>{% endif %}
+<div class="gestion"><section class="panel" id="directorio">{% for c in casas %}<a class="linea" href="/regional/{{ region.pk }}/contactos/{{ c.pk }}/">{{ c.nombre }}</a>
+{% empty %}Sin casas vigentes.{% endfor %}{% include "regiones/paginas.html" with pagina=casas %}</section>
+{% if contacto %}<section class="panel"><h2>{{ elegida.nombre }}</h2>
+<form method="post" class="edicion">{% csrf_token %}{{ contacto.as_div }}<button>Guardar</button></form></section>{% endif %}</div>
+{% endif %}{% endblock %}

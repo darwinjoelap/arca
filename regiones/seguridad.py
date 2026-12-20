@@ -69,7 +69,8 @@ class LimitarAcceso:
             tipo, limite = "login", 12
         elif path == "/cuentas/mfa/" and request.user.is_authenticated:
             tipo, identidad, limite = "mfa", request.user.pk, 8
-        elif path.startswith("/regional/") and "clave_actual" in request.POST and request.user.is_authenticated:
+        elif ((path.startswith("/regional/") or request.resolver_match.url_name == "privacidad")
+              and "clave_actual" in request.POST and request.user.is_authenticated):
             tipo, identidad, limite = "confirmar", request.user.pk, 10
         else:
             return

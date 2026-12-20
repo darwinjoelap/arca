@@ -1,0 +1,114 @@
+{% extends "regiones/base.html" %}
+{% block principal %}
+{% with base=region.pk %}
+<div class="rotulo">{{ region.nombre }} · {% if plataforma %}Administración general{% else %}Administración regional{% endif %}</div>
+<div class="cabecera flex">
+<h1>Usuarios y permisos</h1>
+<div class="flex acciones">
+{% if plataforma %}<a href="/admin/regiones/region/{{ base }}/change/">Configurar región</a>
+{% else %}<a href="/regional/{{ base }}/tipos/">Cargos y permisos</a>
+<a href="/regional/identidad/{{ base }}/#residencias">Vincular residencia</a>{% endif %}
+<a href="/regional/{{ base }}/{{ recurso }}/#ficha">+ {% if plataforma %}Nuevo titular{% else %}Nuevo usuario{% endif %}</a></div></div>
+<div class="panel mb-3">
+<div class="d-flex gap-3 align-items-center flex-wrap"><i class="bi bi-person-badge fs-3"></i>
+<div><small>{{ region.titulo_responsable }}</small>
+<strong class="d-block">{% if titular %}{{ titular.usuario.first_name|default:titular.usuario.username }} · @{{ titular.usuario.username }}{% else %}Sin titular activo{% endif %}</strong></div>
+{% if titular and plataforma %}<a class="ms-auto" href="/regional/{{ base }}/responsables/{{ titular.pk }}/#ficha">Administrar titular →</a>{% endif %}
+</div></div>
+{% if request.GET.guardado %}<p role="status" class="aviso">Cambios guardados. Se cerraron las sesiones afectadas.</p>{% endif %}
+{% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+<div class="gestion equipo">
+<section class="panel" id="directorio">
+<h2>Directorio · {{ pagina.paginator.count }}</h2>
+<form method="get" class="d-flex flex-wrap gap-2 my-3">
+<input class="form-control" aria-label="Buscar" name="buscar" maxlength="120" placeholder="Nombre, usuario o cargo" value="{{ request.GET.buscar }}">
+<select class="form-select" aria-label="Cargo" name="cargo"><option value="">Todos los cargos</option>
+<option value="titular" {% if request.GET.cargo == "titular" %}selected{% endif %}>Titular y anteriores</option>
+{% for c in cargos %}<option value="{{ c.pk }}" {% if request.GET.cargo == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select>
+<select class="form-select" aria-label="Acceso" name="estado"><option value="">Todo acceso</option>
+<option value="activo" {% if request.GET.estado == "activo" %}selected{% endif %}>Activo</option>
+<option value="suspendido" {% if request.GET.estado == "suspendido" %}selected{% endif %}>Suspendido</option></select>
+<select class="form-select" aria-label="MFA" name="mfa"><option value="">Todo MFA</option>
+<option value="si" {% if request.GET.mfa == "si" %}selected{% endif %}>Con MFA</option>
+<option value="no" {% if request.GET.mfa == "no" %}selected{% endif %}>Sin MFA</option></select>
+<button class="btn btn-dark">Filtrar</button><a class="align-self-center" href="{{ request.path }}">Limpiar</a>
+</form>
+{% for a in pagina %}<article class="linea">
+<div class="d-flex flex-wrap gap-2 align-items-center">
+<b>{{ a.usuario.first_name|default:a.usuario.username }}</b>
+{% if not a.activo or not a.usuario.is_active %}<span class="badge text-bg-secondary">Suspendido</span>{% elif a.usuario.debe_cambiar_clave %}<span class="badge text-bg-light">Activación pendiente</span>{% else %}<span class="badge text-bg-success">Activo</span>{% endif %}
+</div>
+<small>@{{ a.usuario.username }} · {% if a.responsable %}{{ region.titulo_responsable }}{% else %}{{ a.tipo }}{% if a.permisos_propios != None %} · Individual{% endif %}{% endif %}</small>
+<small><i class="bi bi-shield-lock"></i> MFA {% if a.inscrito %}configurado{% else %}sin configurar{% endif %} · {% if a.residencia.organizacion.region_id == region.pk %}{{ a.residencia.organizacion.nombre }}{% else %}Sin residencia vinculada{% endif %}</small>
+{% if plataforma or not a.responsable %}<a href="/regional/{{ base }}/{{ recurso }}/{{ a.pk }}/#ficha">{% if plataforma and not a.responsable %}Consultar{% else %}Editar{% endif %} →</a>{% endif %}
+</article>{% empty %}<p>No hay usuarios para estos filtros.</p>{% endfor %}
+{% include "regiones/paginas.html" %}
+</section>
+<section class="panel" id="ficha">
+<h2>{% if editando %}{{ elegido.usuario.username }}{% elif plataforma %}Nombrar titular{% else %}Nuevo usuario{% endif %}</h2>
+{% if form %}
+<p class="small">{% if plataforma %}Solo plataforma puede sustituir al titular. Su residencia y cuenta personal se conservan.{% else %}Los perfiles iniciales empiezan sin permisos. Al activar la selección individual se aplica únicamente lo marcado, incluso si queda vacío.{% endif %}</p>
+<form method="post" action="#ficha" class="edicion">{% csrf_token %}{{ form.non_field_errors }}
+{% for field in form %}{% if field.is_hidden %}{{ field }}{{ field.errors }}{% else %}
+<div>{{ field.errors }}
+{% if field.name == "permisos" %}
+<details {% if form.individual.value or field.errors %}open{% endif %}><summary>Permisos individuales</summary>
+{% include "regiones/permisos.html" %}</details>
+{% elif field.field.widget.input_type == "checkbox" %}<label>{{ field }} {{ field.label }}</label>
+{% else %}{{ field.label_tag }}{{ field }}{% endif %}
+</div>{% endif %}{% endfor %}
+<button name="accion" value="guardar">{% if editando %}Guardar y cerrar sesiones{% else %}Crear acceso temporal{% endif %}</button>
+</form>
+{% else %}
+<p>{{ elegido.usuario.first_name }} · {{ elegido.tipo }}</p>
+<p>Permisos efectivos del perfil</p>
+<ul>{% for permiso in efectivos %}<li>{{ permiso }}</li>{% empty %}<li>Sin permisos</li>{% endfor %}</ul>
+{% endif %}
+{% if editando %}
+<form method="post" class="mt-4 edicion">{% csrf_token %}
+<input type="hidden" name="revision" value="{{ elegido.revision }}">
+{% if form %}<h3 class="h6">Seguridad del acceso</h3>
+<label>Tu contraseña actual <input type="password" name="clave_actual" autocomplete="current-password" required></label>
+<button name="accion" value="sesiones">Cerrar sesiones</button>
+{% if plataforma and elegido.activo %}<button name="accion" value="restablecer">Emitir nueva clave temporal</button><small>El segundo factor se conserva.</small>{% endif %}
+{% elif elegido.activo and not elegido.usuario.debe_cambiar_clave and elegido.usuario.is_active %}
+<input type="hidden" name="anterior" value="{{ titular.pk|default:0 }}">
+<label><input type="checkbox" name="sustituir" required> Confirmo el nombramiento y la revocación del titular anterior, si existe.</label>
+<label>Tu contraseña actual <input type="password" name="clave_actual" autocomplete="current-password" required></label>
+<button name="accion" value="nombrar">Nombrar titular</button>{% endif %}
+</form>{% endif %}
+</section></div>
+<section class="panel mt-3" id="historial"><h2>Historial de modificaciones{% if editando %} · {{ elegido.usuario.username }}{% endif %}</h2>
+{% for e in eventos %}<article class="linea"><b>{{ e.accion }}</b>
+<small>{{ e.fecha|date:"d/m/Y H:i" }} · Actor #{{ e.actor_id }}{% if e.acceso_id %} · Acceso #{{ e.acceso_id }}{% endif %}{% if e.detalle.cargo %} · Cargo #{{ e.detalle.cargo }}{% endif %}</small>
+{% if e.detalle %}<details><summary>Cambios</summary>{% for etiqueta, valor in e.detalle.items %}
+<div>{{ etiqueta|capfirst }} · {% if valor.cargo or valor.titular %}{% if valor.titular %}Titular{% else %}Cargo #{{ valor.cargo }}{% endif %} · {{ valor.activo|yesno:"Activo,Suspendido" }}{% if not valor.titular %} · {% if valor.permisos == None %}Hereda del cargo{% else %}{{ valor.permisos|join:", "|default:"Sin permisos" }}{% endif %}{% endif %}
+{% elif etiqueta == "cargo" %}#{{ valor }}{% else %}{{ valor|join:", "|default:"Sin permisos" }}{% endif %}</div>{% endfor %}</details>{% endif %}</article>
+{% empty %}<p>Sin modificaciones registradas.</p>{% endfor %}
+{% if eventos.has_previous %}<a href="{% querystring historial=eventos.previous_page_number %}#historial">Más recientes</a>{% endif %}
+{% if eventos.has_next %}<a href="{% querystring historial=eventos.next_page_number %}#historial">Anteriores</a>{% endif %}
+</section>
+{% if not plataforma %}
+{{ perfiles|json_script:"permisos-cargos" }}
+<script>
+(() => {
+  const individuales = document.querySelector('#id_individual');
+  const tipo = document.querySelector('#id_tipo');
+  const perfiles = JSON.parse(document.getElementById('permisos-cargos').textContent);
+  const panel = document.querySelector('#ficha details');
+  function actualizar() {
+    const perfil = perfiles[tipo.value] || [];
+    panel.querySelectorAll('input[name=permisos]').forEach(casilla => {
+      casilla.disabled = !individuales.checked;
+      if (!individuales.checked) casilla.checked = perfil.includes(casilla.value);
+    });
+    panel.querySelector('summary').textContent = individuales.checked ? 'Permisos individuales' : 'Permisos heredados del cargo';
+  }
+  individuales.addEventListener('change', () => { actualizar(); panel.open = true; });
+  tipo.addEventListener('change', actualizar);
+  actualizar();
+})();
+</script>
+{% endif %}
+{% endwith %}
+{% endblock %}

@@ -37,7 +37,10 @@ def permisos(usuario, region_id):
         return {*PERMISOS, "delegar"}
     if acceso.tipo.region_id != region_id or not isinstance(acceso.tipo.permisos, list):
         raise PermissionDenied
-    return set(PERMISOS).intersection(acceso.tipo.permisos)
+    lista = acceso.permisos_propios if acceso.permisos_propios is not None else acceso.tipo.permisos
+    if not isinstance(lista, list) or not all(isinstance(p, str) for p in lista):
+        raise PermissionDenied
+    return set(PERMISOS).intersection(lista)
 
 
 def autorizar(usuario, region_id, *requeridos):
@@ -48,7 +51,7 @@ def autorizar(usuario, region_id, *requeridos):
 def casa_visible(usuario, casa_id, *requeridos):
     casa = get_object_or_404(Organizacion, pk=casa_id)
     autorizar(usuario, casa.region_id, "observar", *requeridos)
-    if not casa.esta_vigente and not usuario.is_superuser:
+    if not casa.esta_vigente and not usuario.is_superuser and "personales" not in requeridos:
         raise PermissionDenied
     return casa
 

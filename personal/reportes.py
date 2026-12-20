@@ -2,11 +2,11 @@
 pantalla, Excel y PDF con el mismo código que los de la organización.
 
 - `estado_de_cuenta`: la cuenta personal de UN miembro, movimiento a movimiento.
-  La saca el propio miembro (y el director, solo con la supervisión activada).
+  El titular y los lectores autorizados pueden solicitarla.
 - `mi_relacion`: lo que el miembro aportó y recibió en el libro de la
   organización. Es dinero de la organización, así que no es privado.
-- `cuentas_personales`: saldo de cada miembro. Solo director o administrador,
-  y solo si la plataforma activó la supervisión de las cuentas personales.
+- `cuentas_personales`: saldo de cada miembro. Requiere autorización de
+  lectura personal local, regional o de plataforma antes de generar el informe.
 
 Montos en UNA moneda: el equivalente congelado de cada movimiento con la tasa
 de su día, igual que en los reportes de la organización."""

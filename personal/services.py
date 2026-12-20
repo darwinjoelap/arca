@@ -20,8 +20,11 @@ def vigentes(membresia):
     """Los movimientos personales que cuentan: los propios, y las asignaciones
     cuyo egreso en la organización sigue confirmado (si lo anulan o aún espera
     aprobación, el dinero no llegó)."""
-    return MovimientoPersonal.objects.filter(membresia=membresia).filter(
-        Q(origen__isnull=True) | Q(origen__estado=Movimiento.Estado.CONFIRMADO)
+    return MovimientoPersonal.objects.filter(
+        membresia=membresia, organizacion_id=membresia.organizacion_id
+    ).filter(
+        Q(origen__isnull=True) | Q(origen__estado=Movimiento.Estado.CONFIRMADO,
+                                    origen__organizacion_id=membresia.organizacion_id)
     )
 
 

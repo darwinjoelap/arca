@@ -27,7 +27,7 @@ from .models import AccesoRegional, AccesoTecnico, Factor
 
 def privilegiado(u):
     return u.is_authenticated and u.is_active and not u.organizacion_cuenta_id and (
-        u.is_superuser or AccesoRegional.objects.filter(usuario=u, activo=True, responsable=True,
+        u.is_superuser or AccesoRegional.objects.filter(usuario=u, activo=True,
                                                         region__activa=True).exists())
 
 

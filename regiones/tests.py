@@ -82,6 +82,7 @@ class JerarquiaTests(TestCase):
     def test_alta_regional(self):
         url = f"/regional/{self.r.pk}/usuarios/"
         self.client.post(url, {"usuario": "nuevo", "tipo": self.tipo.pk, "activo": "on",
+                               "nombre": "Nuevo", "clave_actual": "prueba", "revision": 0,
                                "is_superuser": "on", "responsable": "on", "region": self.s.pk}, **CENTRO)
         acceso = AccesoRegional.objects.get(usuario__username="nuevo")
         self.assertFalse(acceso.responsable or acceso.usuario.is_superuser)
@@ -189,7 +190,8 @@ class JerarquiaTests(TestCase):
     def test_responsable_y_clave_temporal(self):
         self.client.force_login(self.admin)
         url = f"/regional/{self.s.pk}/responsables/"
-        respuesta = self.client.post(url, {"usuario": "regional2", "activo": "on"}, **ADMIN)
+        respuesta = self.client.post(url, {"usuario": "regional2", "activo": "on", "nombre": "Titular",
+                                         "clave_actual": "prueba", "revision": 0, "anterior": 0}, **ADMIN)
         self.assertIn("no-store", respuesta["Cache-Control"])
         acceso = AccesoRegional.objects.get(region=self.s, responsable=True)
         self.client.force_login(acceso.usuario)
@@ -198,9 +200,9 @@ class JerarquiaTests(TestCase):
 
     def test_tipo_sin_capacidad_de_delegar(self):
         url = f"/regional/{self.r.pk}/tipos/"
-        self.client.post(url, {"nombre": "Lectura", "permisos": ["observar", "delegar"]}, **CENTRO)
+        self.client.post(url, {"nombre": "Lectura", "clave_actual": "prueba", "permisos": ["observar", "delegar"]}, **CENTRO)
         self.assertFalse(TipoRegional.objects.filter(nombre="Lectura").exists())
-        self.client.post(url, {"nombre": "Lectura", "permisos": ["observar"]}, **CENTRO)
+        self.client.post(url, {"nombre": "Lectura", "clave_actual": "prueba", "permisos": ["observar"]}, **CENTRO)
         self.assertEqual(TipoRegional.objects.get(nombre="Lectura").permisos, ["observar"])
 
     def test_catalogo_no_permite_reasignar_historico(self):
@@ -321,7 +323,8 @@ class JerarquiaTests(TestCase):
         self.assertContains(r, "Abrir casas en modo de lectura")
         self.assertContains(r, 'value="observar" checked')
         self.client.post(f"/regional/{self.r.pk}/usuarios/{self.acceso.pk}/",
-                         {"tipo": self.tipo.pk, "responsable": "on", "is_superuser": "on"}, **CENTRO)
+                         {"tipo": self.tipo.pk, "responsable": "on", "is_superuser": "on",
+                          "nombre": "Lector", "clave_actual": "prueba", "revision": 0}, **CENTRO)
         self.acceso.refresh_from_db()
         self.assertFalse(self.acceso.activo or self.acceso.responsable or self.acceso.usuario.is_superuser)
 

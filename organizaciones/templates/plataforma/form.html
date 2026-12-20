@@ -21,7 +21,7 @@
       <div class="row g-3 mb-4">
         <div class="col-md-4">{% with field=form.plan %}{% include "plataforma/_campo.html" %}{% endwith %}</div><div class="col-md-4">{% with field=form.activa_hasta %}{% include "plataforma/_campo.html" %}{% endwith %}</div><div class="col-md-4">{% with field=form.limite_usuarios %}{% include "plataforma/_campo.html" %}{% endwith %}</div>
         {% if form.activa %}<div class="col-12">{% with field=form.activa %}{% include "plataforma/_campo.html" %}{% endwith %}</div>{% endif %}
-        <div class="col-12">{% with field=form.director_ve_cuentas_personales %}{% include "plataforma/_campo.html" %}{% endwith %}</div><div class="col-12">{% with field=form.notas %}{% include "plataforma/_campo.html" %}{% endwith %}</div>
+        <div class="col-12">{% with field=form.notas %}{% include "plataforma/_campo.html" %}{% endwith %}</div>
       </div>
       {% if form.usuario_director %}
       <h2 class="h6 text-uppercase text-muted">Director (dueño)</h2>

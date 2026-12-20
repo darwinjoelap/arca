@@ -90,7 +90,7 @@ def nueva(request):
 @solo_plataforma
 def editar(request, pk):
     organizacion = get_object_or_404(Organizacion, pk=pk)
-    antes = {c: getattr(organizacion, c) for c in [*SUSCRIPCION, "director_ve_cuentas_personales"]}
+    antes = {c: getattr(organizacion, c) for c in SUSCRIPCION}
     form = EditarOrganizacionForm(request.POST or None, instance=organizacion)
     if request.method == "POST" and form.is_valid():
         organizacion = form.save(commit=False)
@@ -99,10 +99,6 @@ def editar(request, pk):
         if cambios:
             registrar(request, Accion.EDITAR_SUSCRIPCION, modelo="Organizacion", objeto_id=organizacion.pk,
                       descripcion="; ".join(cambios), organizacion=organizacion)
-        if antes["director_ve_cuentas_personales"] != organizacion.director_ve_cuentas_personales:
-            registrar(request, Accion.VISIBILIDAD_CUENTAS, modelo="Organizacion", objeto_id=organizacion.pk,
-                      descripcion="Visibilidad de cuentas personales para el director: "
-                      + ("ENCENDIDA" if organizacion.director_ve_cuentas_personales else "APAGADA"), organizacion=organizacion)
         messages.success(request, f"{organizacion.nombre}: cambios guardados.")
         return redirect("plataforma:editar", pk=pk)
     # Del equipo se muestra quién es y su rol, nunca montos.

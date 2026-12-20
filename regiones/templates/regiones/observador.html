@@ -13,6 +13,11 @@
 {% if miembros %}<label>Miembro<select name="miembro"><option value="">Todos</option>{% for m in miembros %}<option value="{{ m.pk }}" {% if request.GET.miembro == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.nombre }}</option>{% endfor %}</select></label>{% endif %}
 {% if estados %}<label>Estado<select name="estado_fila"><option value="">Todos</option>{% for k,v in estados %}<option value="{{ k }}" {% if request.GET.estado_fila == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>{% endif %}
 <button>Aplicar</button></form>{% endif %}</div>
+{% if seccion == "personales" and "reportes" in caps %}
+<div class="flex mb-3"><span>{% if miembro %}Estado de cuenta{% else %}Resumen de cuentas{% endif %}</span>
+{% if "pdf" in caps %}<a href="{% querystring formato='pdf' fila=None %}">Descargar PDF</a>{% endif %}
+{% if "excel" in caps %}<a href="{% querystring formato='excel' fila=None %}">Descargar Excel</a>{% endif %}</div>
+{% endif %}
 {% if saldo_miembro != None %}<p class="aviso">Saldo personal actual · {{ moneda }} {{ saldo_miembro|floatformat:"2g" }}</p>{% endif %}
 {% if seccion == "resumen" or seccion == "finanzas" %}
 {% include "regiones/metricas.html" %}

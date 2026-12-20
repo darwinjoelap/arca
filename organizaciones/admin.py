@@ -3,7 +3,7 @@
 La asignación inicial de región es explícita. Las altas se gestionan en plataforma.
 """
 
-from django.contrib import admin, messages
+from django.contrib import admin
 
 from core.auditoria import registrar
 from core.models import RegistroAuditoria
@@ -15,7 +15,7 @@ from .services import slug_disponible
 @admin.register(Organizacion)
 class OrganizacionAdmin(admin.ModelAdmin):
     list_display = ["nombre", "director_nombre", "total_miembros", "director_ve_cuentas_personales", "activa", "creada_en"]
-    list_editable = ["director_ve_cuentas_personales", "activa"]
+    list_editable = ["activa"]
     list_filter = ["activa", "director_ve_cuentas_personales"]
     search_fields = ["nombre", "slug", "rif"]
     readonly_fields = ["creada_en"]
@@ -28,11 +28,6 @@ class OrganizacionAdmin(admin.ModelAdmin):
 
     fieldsets = [
         (None, {"fields": ["nombre", "slug", "activa", "creada_en", "region"]}),
-        ("Decisiones de plataforma", {
-            "fields": ["director_ve_cuentas_personales"],
-            "description": "Lo decide el superadmin, no la organización. El miembro ve en su cuenta "
-            "un aviso que dice si el director puede ver sus montos.",
-        }),
         ("Suscripción (se maneja mejor desde /plataforma/)", {
             "fields": ["plan", "activa_hasta", "limite_usuarios", "notas"],
         }),
@@ -57,23 +52,14 @@ class OrganizacionAdmin(admin.ModelAdmin):
         return {} if obj else {"slug": ["nombre"]}
 
     def save_model(self, request, obj, form, change):
-        """Se usa tanto en el formulario como en la edición desde la lista
-        (list_editable), así que el cambio de visibilidad siempre queda anotado."""
+        """La privacidad se administra exclusivamente desde la casa."""
         if not obj.slug:
             obj.slug = slug_disponible(obj.nombre)
-        anterior = Organizacion.objects.filter(pk=obj.pk).first() if change else None
         super().save_model(request, obj, form, change)
 
         if not change:
             registrar(request, RegistroAuditoria.Accion.CREAR_ORGANIZACION, modelo="Organizacion",
                       objeto_id=obj.pk, descripcion=obj.nombre, organizacion=obj)
-        elif anterior and anterior.director_ve_cuentas_personales != obj.director_ve_cuentas_personales:
-            estado = "ENCENDIDA" if obj.director_ve_cuentas_personales else "APAGADA"
-            registrar(
-                request, RegistroAuditoria.Accion.VISIBILIDAD_CUENTAS, modelo="Organizacion", objeto_id=obj.pk,
-                descripcion=f"Visibilidad de cuentas personales para el director: {estado}", organizacion=obj,
-            )
-            messages.info(request, f"{obj.nombre}: visibilidad de cuentas personales {estado.lower()}. Quedó en la bitácora.")
 
     def has_delete_permission(self, request, obj=None):
         # La baja definitiva solo pasa por la consola con control de conservación.

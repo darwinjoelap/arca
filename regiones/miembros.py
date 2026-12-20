@@ -19,7 +19,7 @@ from organizaciones.services import clave_temporal, validar_limite_usuarios
 from personal.models import MovimientoPersonal
 from personal.services import saldo
 from .administracion import auditar, responsable
-from .models import AccesoRegional, Region, TrasladoMiembro
+from .models import AccesoRegional, AccesoTecnico, Region, TrasladoMiembro
 from .services import permisos
 
 
@@ -151,6 +151,8 @@ def trasladar(actor, region, origen, destino, datos):
             raise ValidationError("La residencia requiere una cuenta personal en la misma región.")
         acceso.residencia = nuevo
         acceso.save(update_fields=["residencia"])
+        AccesoTecnico.objects.create(actor_id=actor.pk, casa_id=destino.pk, region_id=region.pk,
+                                     acceso_id=acceso.pk, accion="Traslado de residencia")
     m.activa = False
     m.save(update_fields=["activa"])
     if m.user_id:
@@ -194,6 +196,8 @@ def miembros(request, region_id):
                     campo.queryset = campo.queryset.filter(compartido__region=region)
                 form.fields["miembro"].initial = m.pk
                 form.fields["miembro"].disabled = True
+                AccesoTecnico.objects.create(actor_id=request.user.pk, region_id=region.pk, casa_id=origen.pk,
+                                             accion="Consulta personal para traslado", detalle={"miembro": m.pk})
                 ves, usd = saldo(m)
                 ctx.update(m=m, ves=str(ves), usd=str(usd))
                 if request.method == "POST" and form.is_valid():

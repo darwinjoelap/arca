@@ -64,11 +64,10 @@ class Organizacion(models.Model):
         help_text="Si está encendido, un egreso registrado queda pendiente hasta que "
         "el director o un administrador lo apruebe.",
     )
+    revision_privacidad = models.PositiveIntegerField(default=0, editable=False)
     director_ve_cuentas_personales = models.BooleanField(
-        "el director ve las cuentas personales", default=False,
-        help_text="Lo decide el superadmin de la plataforma, no la organización. Apagado: el "
-        "director solo ve cuánto asignó a cada miembro. Encendido: ve además sus saldos y "
-        "movimientos personales, en solo lectura. Cada cambio queda en la bitácora.",
+        "consulta local de cuentas ajenas", default=False, editable=False,
+        help_text="El director habilita la consulta local y autoriza a cada titular de cargo.",
     )
     activa = models.BooleanField(
         default=True, help_text="Apagada, nadie de la organización puede entrar.",
@@ -99,6 +98,9 @@ class Organizacion(models.Model):
         previa = None
         if self.pk and not self._state.adding:
             previa = Organizacion.objects.select_for_update().get(pk=self.pk)
+            # Las escrituras de privacidad solo se hacen desde el servicio específico.
+            self.revision_privacidad = previa.revision_privacidad
+            self.director_ve_cuentas_personales = previa.director_ve_cuentas_personales
         super().save(*args, **kwargs)
         if self.region_id and (not previa or not previa.region_id):
             from regiones.models import TipoCompartido, Region
@@ -207,6 +209,7 @@ class Membresia(ModeloDeOrganizacion):
         TipoMiembro, null=True, blank=True, on_delete=models.PROTECT, related_name="membresias",
         help_text="Obligatorio salvo para el director y los administradores.",
     )
+    consulta_personal_ajena = models.BooleanField(default=False, editable=False)
     es_dueno = models.BooleanField("es el director (dueño)", default=False)
     es_administrador = models.BooleanField("es administrador", default=False)
     nombre_visible = models.CharField(
@@ -274,12 +277,19 @@ class Membresia(ModeloDeOrganizacion):
         return bool(self.activa and not self.puede_administrar and self.tipo_id and self.tipo.activo
                     and self.tipo.puede_supervisar)
 
+    @property
+    def consulta_ajenas(self):
+        return self.tiene_permiso("consulta_personal_ajena")
+
     def tiene_permiso(self, permiso):
         """`permiso` es "administrar", "supervisar", "ver_inventario" o uno de NOMBRES_PERMISOS."""
         if not self.activa:
             return False
+        if permiso == "consulta_personal_ajena":
+            from personal.privacidad import autorizado
+            return autorizado(self, self.organizacion)
         if self.puede_administrar:
-            return True
+            return permiso in ("administrar", "supervisar", "ver_inventario") or permiso in NOMBRES_PERMISOS
         if permiso == "supervisar" or (permiso in PERMISOS_DE_LECTURA and self.supervisa):
             return self.supervisa
         if permiso == "ver_inventario":
@@ -308,7 +318,27 @@ class Membresia(ModeloDeOrganizacion):
         from regiones.models import Cargo, TipoCompartido, AccesoRegional
         anterior = None
         if self.pk:
+            # Mismo orden de bloqueo que la pantalla del director.
+            Organizacion.objects.select_for_update().only("pk").get(pk=self.organizacion_id)
             anterior = Membresia.objects.select_for_update(of=("self",)).get(pk=self.pk)
+        self.consulta_personal_ajena = bool(anterior and anterior.consulta_personal_ajena)
+        cambia_acceso = anterior and any(
+            getattr(self, k) != getattr(anterior, k)
+            for k in ("tipo_id", "activa", "es_administrador", "user_id", "es_dueno", "organizacion_id")
+        )
+        if cambia_acceso and self.consulta_personal_ajena:
+            self.consulta_personal_ajena = False
+            if kwargs.get("update_fields"):
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"consulta_personal_ajena"}
+            from personal.privacidad import registrar_revocacion
+            registrar_revocacion(anterior)
+        elif cambia_acceso and (anterior.es_administrador or self.es_administrador):
+            # Un formulario de autorización abierto no debe aceptar un cargo o usuario sustituto.
+            Organizacion.objects.filter(pk=anterior.organizacion_id).update(
+                revision_privacidad=models.F("revision_privacidad")+1)
+        if anterior and anterior.es_dueno and not self.es_dueno:
+            from personal.privacidad import revocar_equipo
+            revocar_equipo(anterior)
         cargo = self.tipo.compartido if self.tipo_id else None
         if self.es_dueno and self.organizacion.region_id:
             cargo = TipoCompartido.objects.get(region_id=self.organizacion.region_id, codigo="director")

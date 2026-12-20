@@ -65,9 +65,18 @@ class DominioMiddleware:
         if u.is_authenticated and u.debe_cambiar_clave and path.startswith(("/admin/", "/plataforma/", "/cambio/")):
             raise PermissionDenied
         response = self.get_response(request)
+        match = getattr(request, "resolver_match", None)
+        if u.is_authenticated and match and response.status_code in (403, 404):
+            personal = (match.view_name in ("personal:cuenta_de_miembro", "personal:reporte_cuentas")
+                        or match.kwargs.get("seccion") == "personales")
+            if personal:
+                response["Cache-Control"] = "private, no-store"
+                AccesoTecnico.objects.create(actor_id=u.pk, accion="Consulta personal denegada",
+                    detalle={"origen": "central" if central else "local", "estado": response.status_code},
+                    casa_id=getattr(getattr(request, "organizacion", None), "pk", None))
         if u.is_authenticated and u.is_superuser and path.startswith(("/admin/", "/plataforma/", "/regional/")):
             response["Cache-Control"] = "private, no-store"
-            if response.status_code < 400:
+            if response.status_code < 400 and not getattr(request, "consulta_registrada", False):
                 match = request.resolver_match
                 nombre = (match.url_name or match.func.__name__) if match else "panel"
                 params = match.kwargs if match else {}

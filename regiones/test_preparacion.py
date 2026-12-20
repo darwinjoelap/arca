@@ -116,7 +116,7 @@ class RevisionTests(DatosRevision, TestCase):
         a = AccesoRegional.objects.create(usuario=Usuario.objects.create_user("cuenta"),
                                           region=ajena, responsable=True)
         self.assertEqual(self.client.get(self.ruta + f"?corregir={a.pk}", **REG).status_code, 404)
-        permisos = ["observar", "personales", "reportes", "comparar", "estadisticas"]
+        permisos = ["observar", "miembros", "reportes", "comparar", "estadisticas"]
         t = TipoRegional.objects.create(region=self.r, nombre="Secretaría regional", permisos=permisos)
         u = Usuario.objects.create_user("delegado")
         AccesoRegional.objects.create(region=self.r, usuario=u, tipo=t)

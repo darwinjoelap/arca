@@ -55,8 +55,10 @@ def _archivo(request, reporte, formato):
         contenido, tipo = a_pdf(reporte, organizacion, quien), "application/pdf"
     else:
         raise Http404
+    etiqueta = {"personal-cuenta": "Estado de cuenta personal", "personal-resumen": "Aportes y entregas"}.get(
+        reporte.clave, reporte.titulo)
     registrar(request, RegistroAuditoria.Accion.EMITIR_REPORTE, modelo="Reporte", objeto_id=reporte.clave,
-              descripcion=f"{reporte.titulo} ({formato.upper()}) · {reporte.subtitulo}")
+              descripcion=f"{etiqueta} ({formato.upper()}) · {reporte.subtitulo}")
     respuesta = HttpResponse(contenido, content_type=tipo)
     respuesta["Content-Disposition"] = f'{"inline" if formato == "pdf" else "attachment"}; filename="{nombre}.{formato}"'
     return respuesta

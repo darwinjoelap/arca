@@ -18,7 +18,7 @@ from inventario.services import totales_por_articulo
 from personal.services import saldo as saldo_personal
 from organizaciones.models import Ejercicio, Membresia, Organizacion
 from reportes.services import estado_ingresos_egresos
-from .models import Region
+from .models import AccesoTecnico, Region
 from .services import LECTURAS, casa_visible, permisos
 
 SECCIONES = {
@@ -166,8 +166,12 @@ def tabla(casa, seccion, q, ctx):
         filas = filas.filter(membresia__organizacion=casa).filter(
             Q(origen__isnull=True) | Q(origen__organizacion=casa, origen__estado=Movimiento.Estado.CONFIRMADO))
         if q.get("miembro"):
-            miembro = get_object_or_404(ctx["miembros"], pk=int(q["miembro"]))
+            pk = int(q["miembro"])
+            if not 0 < pk < 2**63:
+                raise Http404
+            miembro = get_object_or_404(ctx["miembros"], pk=pk)
             filas = filas.filter(membresia=miembro)
+            ctx["miembro"] = miembro
             ves, usd = saldo_personal(miembro)
             ctx["saldo_miembro"] = ves if ctx["moneda"] == "VES" else usd
         return ["Fecha", "Miembro", "Concepto", "Tipo", ctx["moneda"]], filas.values_list(
@@ -189,12 +193,15 @@ def tabla(casa, seccion, q, ctx):
 def observar(request, casa_id, seccion):
     if seccion not in SECCIONES:
         raise Http404
-    casa = casa_visible(request.user, casa_id)
+    requeridos = ("personales",) if seccion == "personales" else ()
+    casa = casa_visible(request.user, casa_id, *requeridos)
     caps = permisos(request.user, casa.region_id)
     menu = {k: v for k, v in SECCIONES.items() if k == "resumen" or
             (k in LECTURAS and LECTURAS[k][0] in caps) or
             (k == "finanzas" and "finanzas" in caps) or
             (k == "reportes" and {"reportes", "finanzas"} <= caps)}
+    if not casa.esta_vigente and not request.user.is_superuser:
+        menu = {"personales": SECCIONES["personales"]}
     if seccion not in menu:
         raise PermissionDenied
     q = request.GET
@@ -210,7 +217,29 @@ def observar(request, casa_id, seccion):
             ctx["informe"] = estado_ingresos_egresos(casa, desde, hasta, None, moneda)
             ctx["parametros"] = urlencode(dict(desde=desde, hasta=hasta, moneda=moneda))
         else:
+            formato = q.get("formato")
+            if seccion == "personales" and formato and (
+                    formato not in ("pdf", "excel") or not {"reportes", formato} <= caps):
+                raise PermissionDenied
             columnas, filas = tabla(casa, seccion, q, ctx)
+            if seccion == "personales":
+                m = ctx.get("miembro")
+                AccesoTecnico.objects.create(actor_id=request.user.pk, region_id=casa.region_id,
+                    casa_id=casa.pk, accion="Consulta de cuentas personales", detalle={
+                        "miembro": m.pk if m else None, "canal": formato or "pantalla"})
+                request.consulta_registrada = True
+                if formato:
+                    from django.http import HttpResponse
+                    from personal.reportes import estado_de_cuenta, cuentas_personales
+                    from reportes.exportar import a_excel, a_pdf
+                    resultado = (estado_de_cuenta(m, desde, hasta, moneda) if m else
+                                 cuentas_personales(casa, desde, hasta, moneda))
+                    exportar, mime = ((a_pdf, "application/pdf") if formato == "pdf" else
+                        (a_excel, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    respuesta = HttpResponse(exportar(resultado, casa, request.user.username), content_type=mime)
+                    extension = "pdf" if formato == "pdf" else "xlsx"
+                    respuesta["Content-Disposition"] = f'attachment; filename="cuentas-{casa.pk}.{extension}"'
+                    return respuesta
             pagina = Paginator(filas, 25).get_page(q.get("fila"))
             pagina.object_list = [list(zip(columnas, fila)) for fila in pagina.object_list]
             ctx.update(columnas=columnas, pagina=pagina)

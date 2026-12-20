@@ -13,6 +13,8 @@
 .consola .pausa{color:#80371f;background:#fcf0e8}
 </style>
 <div class="consola">
+{% if region %}<div class="flex mb-3"><a href="/regional/{{ region.pk }}/usuarios/">Usuarios y permisos</a>
+<a href="/regional/{{ region.pk }}/tipos/">Cargos regionales</a></div>{% endif %}
 <div class="flex justify-content-between mb-4"><div>
 <div class="text-uppercase small fw-bold mb-2" style="color:var(--oro)">{% if region %}Administración regional · {{ region.nombre }}{% else %}Administración general{% endif %}</div>
 <h1>{{ casa.nombre|default:"Administración de casas" }}</h1></div>
@@ -28,9 +30,10 @@
 </div>
 {% if user.is_superuser %}
 <div class="card mb-3"><div class="flex justify-content-between"><h2>Regiones · {{ regiones|length }}</h2><div class="flex"><a href="/admin/regiones/region/">Gestionar regiones</a><a href="/admin/core/usuario/">Accesos de plataforma</a><a href="/plataforma/">Suscripciones</a></div></div>
-<div class="flex my-2">{% for r in regiones %}<span>{{ r.nombre }} · {{ r.total }} casas {% if not r.activa %}(inactiva){% endif %}</span>{% empty %}Sin regiones{% endfor %}</div>
+<div class="flex my-2">{% for r in regiones %}<span>{{ r.nombre }} · {{ r.total }} casas {% if not r.activa %}(inactiva){% endif %} · <a href="/regional/{{ r.pk }}/responsables/">Usuarios y titular</a></span>{% empty %}Sin regiones{% endfor %}</div>
 <details><summary>Crear responsable regional</summary><form method="post" class="mt-3">{% csrf_token %}{% include "regiones/elegir_region.html" %}
 <label>Usuario nuevo<input name="usuario" required autocomplete="off"></label>
+<label>Nombre del titular<input name="nombre" maxlength="150" required></label>
 {% include "regiones/reautenticar.html" %}<button class="btn btn-dark" name="accion" value="responsable">Crear acceso</button></form></details>
 <a class="mt-3" href="/regional/monitor/">Monitorización y respaldos →</a></div>{% endif %}
 {% if region and "delegar" in caps %}<p><a href="/regional/miembros/{{ region.pk }}/">Trasladar miembro entre casas</a></p>{% endif %}

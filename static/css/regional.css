@@ -91,3 +91,10 @@
 .regional .fichas .etiqueta{display:block;color:#635e56;font-size:12px;font-weight:500}
 }
 .cargando{position:fixed;bottom:1rem;right:1rem;padding:.7rem 1.2rem;border-radius:10px;background:#24221f;color:white}
+.regional .equipo > section {min-width:0; overflow-wrap:anywhere}
+.regional .equipo .form-select {width:auto; max-width:100%; flex:1 1 8rem; font-size:.9rem}
+.regional .equipo .linea small {display:block; margin:.3rem 0}
+.regional .equipo summary {cursor:pointer; font-weight:600}
+.regional .equipo details {margin:.5rem 0}
+.regional .equipo .edicion fieldset {min-width:0}
+.regional .equipo .edicion label {overflow-wrap:anywhere}

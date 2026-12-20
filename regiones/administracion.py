@@ -124,10 +124,11 @@ def ejecutar(request, region_id, casa_id, accion):
             usuario = normalizar_usuario(datos.get("usuario"))
             validar_usuario = forms.CharField(max_length=150, validators=[UnicodeUsernameValidator()])
             usuario = validar_usuario.clean(usuario)
-            clave = clave_temporal()
-            u = Usuario.objects.create_user(usuario, password=clave, debe_cambiar_clave=True)
-            AccesoRegional.objects.create(usuario=u, region=r, responsable=True)
-            auditar(actor, None, f"Responsable creado · región {r.pk}")
+            from .equipo import alta
+            if AccesoRegional.objects.filter(region=r, responsable=True, activo=True).exists():
+                raise ValidationError("Ya existe un titular. Utilice la sustitución del directorio.")
+            clave = alta(actor, r, {"usuario": usuario, "nombre": datos.get("nombre") or usuario},
+                         AccesoRegional(region=r, responsable=True))
         elif accion == "crear":
             if general and datos.get("region"):
                 region = get_object_or_404(Region.objects.select_for_update(), pk=numero(datos), activa=True)

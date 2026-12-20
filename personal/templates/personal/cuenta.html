@@ -26,9 +26,9 @@
 {% if solo_lectura %}
 <div class="alert alert-warning"><i class="bi bi-eye"></i> Estás viendo la cuenta personal de otra persona, en solo lectura. Esta consulta quedó en la bitácora.</div>
 {% elif director_ve %}
-<div class="alert alert-warning"><i class="bi bi-eye"></i> En esta organización el director puede ver tus saldos y movimientos personales, en solo lectura.</div>
+<div class="alert alert-warning"><i class="bi bi-eye"></i> En esta organización el director puede ver tus saldos y movimientos personales en lectura y autorizar individualmente a subdirectores y secretarios. La supervisión regional y de plataforma tiene acceso independiente y auditado.</div>
 {% else %}
-<div class="alert alert-info"><i class="bi bi-eye-slash"></i> Esta cuenta es privada: solo tú la ves. El director ve únicamente cuánto te asignó la organización.</div>
+<div class="alert alert-info"><i class="bi bi-eye-slash"></i> Esta cuenta es privada frente a la administración local. La supervisión regional y de plataforma tiene acceso independiente y auditado.</div>
 {% endif %}
 
 {% include "personal/_periodo.html" %}

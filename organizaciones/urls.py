@@ -1,10 +1,12 @@
 from django.urls import path
+from personal.privacidad import privacidad
 
 from . import views, views_datos, views_tasa
 
 app_name = "organizaciones"
 
 urlpatterns = [
+    path("configuracion/privacidad/", privacidad, name="privacidad"),
     path("seleccionar/", views.seleccionar, name="seleccionar"),
     path("configuracion/", views.configuracion, name="configuracion"),
     path("configuracion/datos/", views.organizacion_editar, name="organizacion_editar"),

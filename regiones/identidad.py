@@ -110,7 +110,8 @@ def guardar(actor, region, accion, datos):
                                               pk=datos["miembro"].pk)
         cuenta.clean()
         cuenta.save(update_fields=["residencia"])
-        auditar(actor, cuenta.residencia.organizacion, f"Residencia regional {cuenta.pk}")
+        AccesoTecnico.objects.create(actor_id=actor.pk, casa_id=cuenta.residencia.organizacion_id,
+            region_id=region.pk, acceso_id=cuenta.pk, accion=f"Residencia regional {cuenta.pk}")
 
 
 class Correccion(forms.Form):
@@ -170,6 +171,7 @@ def corregir(request, region, cuenta_id, datos):
     # El vínculo no otorga permisos. Registrar ambos extremos sin nombres ni importes.
     for m, sentido in ((previa, "origen"), (nueva, "destino")):
         AccesoTecnico.objects.create(actor_id=actor.pk, casa_id=m.organizacion_id,
+            region_id=region.pk, acceso_id=cuenta.pk,
             accion=f"Residencia {cuenta.pk} · {sentido} {m.pk} · {datos['motivo']}")
 
 
@@ -274,7 +276,7 @@ def informe(region, filtros, caps):
 @require_http_methods(["GET", "HEAD", "POST"])
 def identidad(request, region_id):
     caps = permisos(request.user, region_id)
-    if not {"observar", "personales", "reportes", "comparar", "estadisticas"} <= caps:
+    if not {"observar", "miembros", "reportes", "comparar", "estadisticas"} <= caps:
         raise PermissionDenied
     region = get_object_or_404(Region, pk=region_id, activa=True)
     filtros = Filtros(region, request.GET)

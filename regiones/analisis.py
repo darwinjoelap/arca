@@ -299,7 +299,8 @@ def construir(ctx):
     ctx["serie"] = mensual.filas
     ctx["maximo"] = max([1] + [max(f.celdas[2:4]) for f in mensual.filas])
     avisos = [[ids[i], "Casa inactiva", "resumen"] for i in ids if i not in vigentes]
-    informes.append(transferencias(ctx, avisos))
+    if "transferencias" in caps:
+        informes.append(transferencias(ctx, avisos))
     if "presupuestos" in caps:
         informes.append(ejecutar(ctx, grupos, avisos))
     if "anticipos_cuotas" in caps:

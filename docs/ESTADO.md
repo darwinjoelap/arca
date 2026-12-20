@@ -1,5 +1,28 @@
 # Estado del proyecto
 
+## Día 7B complementario · Privacidad y administración regional
+
+### Punto de continuación
+
+Retomar en `feature/arcadeo-launch` desde el commit local **ARCA · Recuperación del día 7B complementario — privacidad y administración regional**, hijo directo de `bdf935e9d0decca717a795a49dfe78b9c87494e7` (7A). Para obtener el SHA exacto de recuperación aunque la rama avance, ejecutar `git log -1 --format=%H --fixed-strings --grep="Recuperación del día 7B complementario" feature/arcadeo-launch`. La rama principal se mantiene en `bd0a102e79d3652aafd6e714725973d093c13909`.
+
+El cierre incluye la revisión del diff y el commit local. El informe conjunto recoge la validación previa al commit. No se publicó la rama, no se alteró la infraestructura y no se modificaron datos reales. La última suite local aprobó las 397 pruebas.
+
+**Próximo paso al reanudar con el propietario.** Revisar la matriz de permisos y resolver las decisiones pendientes de Arenales a partir del informe privado. Confirmar región, titular, residencia y correspondencias individuales. Tratar el nombramiento de la subdirección y la lectura de cuentas ajenas como decisiones independientes. Preservar las cinco configuraciones de cuenta personal y dejar sin asignar el tipo heredado 6. La homologación sigue pendiente de autorización expresa.
+
+Antes de publicar se requiere autorización independiente. Quedan pendientes el ensayo de las dos migraciones con una copia actual autorizada, la validación remota del SHA candidato y los controles de recuperación, MFA, dominios y dispositivos de [DIA_7B.md](DIA_7B.md).
+
+### Trabajo verificado
+
+- Plataforma conserva el observador y la gestión de regiones. La ficha de cada región permite cambiar la denominación del titular. En Usuarios y permisos se consultan los accesos y se administra la titularidad con reautenticación y revocación de sesiones.
+- El titular gestiona su equipo, cargos y excepciones individuales en nueve grupos. La residencia se mantiene independiente. Las decisiones A-82 a A-84 definen las autorizaciones, el alcance histórico y las operaciones reservadas.
+- El director controla la lectura local de cuentas ajenas por persona. La supervisión regional autorizada y la de plataforma son independientes. La nueva descarga regional genera estado de cuenta o resumen por casa. La sincronización conserva su ámbito institucional.
+- Migraciones `organizaciones.0009` y `regiones.0006`. En PostgreSQL 18 desechable se aplicaron desde cero y desde el esquema de 7A con datos ficticios. Se mantuvieron un perfil anterior con permisos, su acceso y el interruptor previo de la casa. Solo se crearon los dos perfiles ausentes, sin permisos. La copia real y el respaldo de 7A quedaron intactos.
+- Línea base de 367 pruebas aprobadas. Suite final de 397 aprobadas con 30 adicionales. Se actualizaron expectativas y formularios anteriores para exigir permisos específicos y reautenticación. Sin migraciones pendientes ni cambios de modelo sin migración. `pip check` correcto. `check --deploy` mantiene W005 y W021 de HSTS. El fallo simulado de bitácora debe impedir la consulta o la concesión.
+- Navegador local con perfiles ficticios y tres tamaños de ventana. Directorio, búsqueda, herencia de cargo, selección individual e interruptor local comprobados. La verificación física de PWA y la validación remota siguen pendientes.
+
+Revisar el [informe conjunto y la matriz](CIERRE_7B_COMPLEMENTARIO.md) y el [procedimiento de publicación y recuperación](DIA_7B.md). El punto de recuperación se conserva en local. El lanzamiento sigue pendiente de aprobación.
+
 ## Día 7A · 18 de diciembre de 2026
 
 Recuperación del día 6 complementario en ea998de. Referencia local, remota y desplegada bd0a102. No se publicó la rama ni se modificó producción. El único workflow solicitado fue el [respaldo manual 50382354523](https://github.com/darwinjoelap/arca/actions/runs/50382354523), correcto. El artefacto 17264952329 se creó el 18/12/2026 a las 20:31:22 UTC, con vencimiento el 17/01/2027 a las 20:31:22 UTC.

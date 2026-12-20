@@ -24,7 +24,7 @@ class _EstiloBootstrapMixin:
 
 class OrganizacionForm(_EstiloBootstrapMixin, forms.ModelForm):
     """Datos que el director puede cambiar. `director_ve_cuentas_personales`
-    y `activa` NO están aquí a propósito: son del superadmin (/admin/)."""
+    tiene un flujo propio y `activa` depende de plataforma."""
 
     class Meta:
         model = Organizacion
@@ -281,7 +281,7 @@ class _OrganizacionPlataformaBase(_EstiloBootstrapMixin, forms.ModelForm):
     class Meta:
         model = Organizacion
         fields = ["nombre", "slug", "rif", "telefono", "email", "moneda_base", "plan", "activa_hasta", "limite_usuarios",
-                  "director_ve_cuentas_personales", "notas"]
+                  "notas"]
         widgets = {
             "activa_hasta": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "notas": forms.Textarea(attrs={"rows": 3}),

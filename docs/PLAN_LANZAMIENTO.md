@@ -102,3 +102,12 @@ Se ejecutaron diagnóstico, restauración real, conciliación, ensayo de las onc
 - [ ] Revisar el SHA final y confirmar de nuevo las ramas de Railway. Autorizar por separado el push para CI y el corte de producción.
 - [ ] Confirmar recuperación de emergencia del administrador general, custodia de la frase nueva y claves de MFA. Comprobar proxy y límites reales. Ensayar la reversión con escrituras posteriores y fijar objetivos de recuperación.
 - [ ] Validar TLS, cookies, CSRF, PWA física, sincronización de colas anteriores y monitoreo externo. Tomar y verificar un respaldo de corte actualizado.
+
+## Día 7B complementario · Antes de publicar
+
+- [x] Separar permisos personales locales, observación regional y plataforma. Verificar el relevo de dirección, las ocho combinaciones de consulta, HTMX, PDF, Excel y la bitácora.
+- [x] Crear perfiles regionales neutros, directorio, cargos y selección individual. Verificar la sustitución concurrente, la revocación de sesiones, MFA y el aislamiento con datos de prueba.
+- [x] Comprobar la migración desde regiones 0005 y organizaciones 0008 con perfiles existentes en PostgreSQL aislado. Verificar las interfaces en navegador local.
+- [ ] Revisar los permisos de cada cargo heredado. Conceder expresamente miembros y transferencias cuando proceda. Revisar las casas cuyo interruptor ya esté activado, los directores y los vínculos residenciales. No homologar perfiles por nombre.
+- [ ] Autorizar un candidato nuevo, repetir CI y ensayar las dos migraciones adicionales y la recuperación con una copia aislada autorizada. Antes de revertir bloquear el acceso a cuentas ajenas y al equipo en todas las instancias. El código anterior puede conceder lectura colectiva e ignorar revocaciones individuales. Conservar los cambios posteriores al corte y preferir una corrección compatible con los dos esquemas. Validar de nuevo permisos, sesiones, historial y saldos antes de reabrir.
+- [ ] Mantener los controles y autorizaciones de 7A para MFA, recuperación, infraestructura, dispositivos y publicación. La política local y el alta de titulares se activan solo después de verificar en el entorno autorizado las tres entradas por dominio.

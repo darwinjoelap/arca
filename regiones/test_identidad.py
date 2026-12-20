@@ -111,8 +111,8 @@ class IdentidadTests(DatosCambio, TestCase):
 
     def test_delegado(self):
         usuario = Usuario.objects.create_user("delegado")
-        tipo = TipoRegional.objects.create(nombre="Secretario regional", region=self.r,
-            permisos=["observar", "personales", "reportes", "estadisticas", "comparar"])
+        tipo = TipoRegional.objects.create(nombre="Secretaría de prueba", region=self.r,
+            permisos=["observar", "miembros", "reportes", "estadisticas", "comparar"])
         a = AccesoRegional.objects.create(usuario=usuario, tipo=tipo, region=self.r)
         self.vincular(self.alta("residente"), usuario)
         self.client.force_login(usuario)

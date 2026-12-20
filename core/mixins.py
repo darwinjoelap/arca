@@ -1,14 +1,8 @@
-"""Control de acceso por permiso del tipo de miembro.
+"""Control de acceso mediante la membresía local vigente.
 
-En Edumia el acceso se decidía por un rol fijo (`PerfilUsuario.rol`). En Arca
-cada organización define sus tipos de miembro, así que se pregunta por un
-permiso: `permiso_requerido = "puede_registrar_egresos"`. El director (dueño)
-y los administradores tienen todos los permisos; el permiso especial
-"administrar" es solo para ellos.
-
-Ser superusuario NO da acceso a los datos de una organización: el superadmin
-administra la plataforma desde /admin/. Para entrar a una organización
-necesita una membresía en ella, como cualquiera.
+Administrar habilita las operaciones locales conocidas. Las cuentas ajenas
+requieren autorización independiente. La supervisión regional y de plataforma
+se evalúa en su propio origen sin crear membresías locales.
 """
 
 from functools import wraps

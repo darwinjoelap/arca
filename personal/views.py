@@ -9,9 +9,8 @@ Dos pantallas propias de cada miembro que entra al sistema:
 El director las tiene igual que cualquiera: es un miembro más de la
 comunidad. Su vista de director sigue en el resto del menú.
 
-Lo del director sobre los demás: registra asignaciones y ve cuánto asignó.
-La cuenta de otro miembro solo la abre si el superadmin encendió
-`director_ve_cuentas_personales`; cada consulta queda en la bitácora.
+La consulta local ajena exige una autorización independiente de la gestión
+de asignaciones. Cada consulta queda en la bitácora.
 """
 
 from datetime import date
@@ -20,9 +19,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q, Sum
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST, require_safe
 
 from core.auditoria import registrar
 from core.mixins import SUPERVISAR, requiere_permiso
@@ -35,6 +36,7 @@ from reportes.services import SIMBOLO
 from reportes.views import _grafico_mensual
 
 from . import reportes, services
+from .privacidad import autorizado, consulta
 from .forms import AsignacionForm, ConceptoPersonalForm, MovimientoPersonalForm
 from .models import ConceptoPersonal, MovimientoPersonal
 
@@ -163,6 +165,7 @@ def _contexto_cuenta(request, m, solo_lectura):
     }
 
 
+@never_cache
 @login_required
 def cuenta(request):
     m = _con_cuenta(request)
@@ -229,14 +232,18 @@ def concepto_eliminar(request, pk):
     return redirect("personal:conceptos")
 
 
-# --- Del director: asignaciones y cuentas de los miembros -------------------
+# Consultas administrativas en modo de lectura.
 
 
+@never_cache
+@require_safe
 @requiere_permiso(lectura=SUPERVISAR)
 def asignaciones(request):
     organizacion = request.organizacion
     asignado = services.total_asignado(organizacion)
-    ve = organizacion.director_ve_cuentas_personales
+    ve = autorizado(request.membresia, organizacion)
+    if ve:
+        consulta(request, "asignaciones", "Reporte")
     miembros = []
     for m in Membresia.objects.filter(organizacion=organizacion, activa=True, user__isnull=False).select_related("user", "tipo"):
         if not m.tiene_permiso("tiene_cuenta_personal"):
@@ -248,7 +255,8 @@ def asignaciones(request):
             fila["saldo_ves"], fila["saldo_usd"] = services.saldo(m)
         miembros.append(fila)
     recientes = (
-        MovimientoPersonal.objects.filter(organizacion=organizacion, origen__isnull=False)
+        MovimientoPersonal.objects.filter(organizacion=organizacion, origen__organizacion=organizacion,
+                                          membresia__organizacion=organizacion)
         .select_related("membresia", "membresia__user", "origen", "origen__cuenta")[:30]
     )
     return render(request, "personal/asignaciones.html", {"miembros": miembros, "recientes": recientes, "ve": ve})
@@ -278,30 +286,33 @@ def asignacion_nueva(request):
     return render(request, "personal/asignacion_form.html", {"form": form})
 
 
+@never_cache
+@require_safe
 @requiere_permiso(lectura=SUPERVISAR)
 def cuenta_de_miembro(request, pk):
-    """La cuenta personal de otro miembro, en solo lectura. Solo si el
-    superadmin lo permitió para esta organización."""
+    """La cuenta de otro miembro se abre exclusivamente en lectura."""
     organizacion = request.organizacion
-    m = get_object_or_404(Membresia.objects.select_related("user", "tipo"), pk=pk, organizacion=organizacion)
-    if m.pk == request.membresia.pk:
+    if pk == request.membresia.pk:
         return redirect("personal:cuenta")
-    if not organizacion.director_ve_cuentas_personales:
-        raise PermissionDenied("Las cuentas personales de los miembros son privadas en esta organización.")
-    registrar(request, Accion.VER_CUENTA_PERSONAL, modelo="Membresia", objeto_id=m.pk, descripcion=m.nombre)
+    if not autorizado(request.membresia, organizacion):
+        raise PermissionDenied
+    if not 0 < pk < 2**63:
+        raise Http404
+    m = get_object_or_404(Membresia.objects.select_related("user", "tipo"), pk=pk, organizacion=organizacion)
+    consulta(request, m.pk)
     if request.GET.get("formato"):
         desde, hasta = _periodo(request, _ejercicio(organizacion))
         return _archivo_personal(request, reportes.estado_de_cuenta(m, desde, hasta, _moneda(request)))
     return render(request, "personal/cuenta.html", _contexto_cuenta(request, m, solo_lectura=True))
 
 
+@never_cache
+@require_safe
 @requiere_permiso(lectura=SUPERVISAR)
 def reporte_cuentas(request):
-    """Saldo de la cuenta personal de cada miembro (A-48). Solo con la
-    supervisión activada; cada consulta queda en la bitácora."""
+    """Saldos personales. La autorización es común a la pantalla y las descargas."""
     organizacion = request.organizacion
-    if not organizacion.director_ve_cuentas_personales:
-        raise PermissionDenied("Las cuentas personales de los miembros son privadas en esta organización.")
+    consulta(request, "cuentas-personales", "Reporte")
     from reportes.forms import FiltroReporteForm
     from reportes.views import _archivo
 
@@ -310,8 +321,6 @@ def reporte_cuentas(request):
     resultado = reportes.cuentas_personales(organizacion, v["desde"], v["hasta"], v["moneda"])
     if request.GET.get("formato"):
         return _archivo(request, resultado, request.GET["formato"])
-    registrar(request, Accion.VER_CUENTA_PERSONAL, modelo="Reporte", objeto_id="cuentas-personales",
-              descripcion=f"Reporte de cuentas personales · {resultado.subtitulo}")
     return render(request, "reportes/reporte.html", {
         "reporte": resultado, "filtro": filtro, "usa": ("periodo", "moneda"), "v": v, "clave": "cuentas-personales",
         "consulta": _consulta(request), "simbolo": SIMBOLO[v["moneda"]],

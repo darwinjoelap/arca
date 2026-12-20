@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Privacidad · ARCA{% endblock %}
+{% block titulo_topbar %}Configuración{% endblock %}
+{% block contenido %}
+<div style="max-width: 680px">
+<a href="{% url 'organizaciones:configuracion' %}">← Configuración</a>
+<h1 class="h3 mt-3">Privacidad de cuentas personales</h1>
+<p>{{ organizacion_activa.nombre }} · Solo el director puede cambiar estos permisos.</p>
+{% if request.GET.guardado %}<div class="alert alert-success" role="status">Permisos guardados en la bitácora.</div>{% endif %}
+<form method="post" class="card card-arca p-4">{% csrf_token %}
+{{ form.revision }}{{ form.errors }}
+<div class="form-check form-switch mb-2">
+<input class="form-check-input" role="switch" id="id_general" name="general" type="checkbox" {% if form.general.value %}checked{% endif %}>
+<label class="fw-semibold" for="id_general">{{ form.general.label }}</label></div>
+<p>Al activar la consulta podrás ver los saldos y movimientos de los miembros. Al apagarla se revocan también las autorizaciones individuales.</p>
+<fieldset class="border-top pt-3"><legend class="h6">Autorizar a otros cargos de esta casa</legend>
+{% for item in form.autorizados %}<div class="mb-2">{{ item }}</div>{% empty %}<p class="text-muted">No hay subdirectores ni secretarios activos con un cargo regional reconocido.</p>{% endfor %}
+</fieldset>
+<p class="small text-muted">La cuenta propia y la supervisión regional y de plataforma mantienen su acceso independiente. Cada consulta ajena queda registrada.</p>
+{{ form.clave_actual.label_tag }}{{ form.clave_actual }}
+<button class="btn btn-dark mt-3">Guardar permisos</button>
+</form>
+<details class="card card-arca mt-3 p-3"><summary>Últimos cambios de privacidad</summary>
+{% for e in eventos %}<div class="mt-3">{{ e.descripcion }}{% if e.modelo == 'Membresia' %} · Membresía #{{ e.objeto_id }}{% endif %}
+<div class="small text-muted">{{ e.fecha|date:'d/m/Y H:i' }} · {% if e.usuario_id %}Usuario #{{ e.usuario_id }}{% else %}Sistema{% endif %}</div></div>
+{% empty %}<p class="mt-2">Sin cambios registrados.</p>{% endfor %}
+</details></div>
+{% endblock %}

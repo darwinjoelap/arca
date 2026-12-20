@@ -10,11 +10,15 @@ from .catalogo import sembrar
 PERMISOS = (
     "finanzas", "movimientos", "presupuestos", "inventario", "personales",
     "anticipos_cuotas", "reportes", "pdf", "excel", "comparar", "estadisticas",
-    "alertas", "observar", "catalogo",
+    "alertas", "observar", "catalogo", "editar_casas", "miembros", "transferencias", "tipos_miembro",
 )
 
 
+PERFILES_INICIALES = ("Administrador regional", "Secretario regional", "Observador regional")
+
+
 class Region(models.Model):
+    titulo_responsable = models.CharField("denominación del titular", max_length=80, default="Responsable regional")
     nombre = models.CharField(max_length=100, unique=True)
     activa = models.BooleanField(default=True)
 
@@ -27,6 +31,8 @@ class Region(models.Model):
         super().save(*args, **kwargs)
         if nueva:
             sembrar(self, TipoCompartido)
+            for nombre in PERFILES_INICIALES:
+                TipoRegional.objects.create(region=self, nombre=nombre)
 
 
 class TipoCompartido(models.Model):
@@ -77,6 +83,9 @@ class TipoRegional(models.Model):
 
 
 class AccesoRegional(models.Model):
+    # None hereda del cargo. Una lista vacía revoca todas las capacidades.
+    permisos_propios = models.JSONField(null=True, blank=True, editable=False)
+    revision = models.PositiveIntegerField(default=0, editable=False)
     residencia = models.OneToOneField("organizaciones.Membresia", null=True, blank=True,
                                       on_delete=models.PROTECT, editable=False)
     region = models.ForeignKey(Region, on_delete=models.PROTECT)
@@ -95,6 +104,11 @@ class AccesoRegional(models.Model):
         ]
 
     def clean(self):
+        if self.permisos_propios is not None and (
+            self.responsable or not isinstance(self.permisos_propios, list)
+            or any(p not in PERMISOS for p in self.permisos_propios)
+        ):
+            raise ValidationError("Permisos individuales no válidos.")
         if self.residencia_id:
             m = self.residencia
             if (not m.activa or not m.es_residente or m.organizacion.region_id != self.region_id
@@ -155,6 +169,9 @@ class VinculoConcepto(models.Model):
 
 
 class AccesoTecnico(models.Model):
+    region_id = models.PositiveBigIntegerField(null=True, db_index=True)
+    acceso_id = models.PositiveBigIntegerField(null=True, db_index=True)
+    detalle = models.JSONField(default=dict, blank=True)
     fecha = models.DateTimeField(auto_now_add=True)
     actor_id = models.PositiveBigIntegerField()
     casa_id = models.PositiveBigIntegerField(null=True)

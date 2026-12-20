@@ -4,9 +4,8 @@ Es SU herramienta de autocontrol: anota lo que le asignan y lo que gasta. Vive
 en tablas aparte del libro de la organización para que ningún reporte de la
 organización la incluya por accidente.
 
-Quién la ve: su dueño siempre. El director, solo si el superadmin encendió
-`Organizacion.director_ve_cuentas_personales`, y entonces en solo lectura
-(A-06). Sin eso, el director ve únicamente cuánto asignó.
+La cuenta propia y la consulta ajena tienen autorizaciones independientes.
+Las lecturas administrativas se controlan en personal.privacidad y regiones.
 """
 
 from django.core.exceptions import ValidationError

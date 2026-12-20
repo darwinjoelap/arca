@@ -1,0 +1,6 @@
+<p class="small mt-2">Para abrir una casa habilita la observación y la consulta correspondiente. Los informes de análisis requieren además finanzas, reportes, comparación y estadísticas. El directorio de miembros requiere observación, fichas, reportes, comparación y estadísticas. Cada formato se autoriza por separado.</p>
+{% for grupo, opciones, i in grupos %}
+<fieldset><legend>{{ grupo }}</legend>
+{% for opcion in opciones %}<label><input type="checkbox" name="permisos" value="{{ opcion.value }}" {% if opcion.selected %}checked{% endif %}> {{ opcion.label }}</label>{% endfor %}
+</fieldset>
+{% endfor %}
