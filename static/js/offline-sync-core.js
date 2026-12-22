@@ -45,23 +45,42 @@
     });
   }
 
+  function corresponde(registro) {
+    if (!registro || !registro._usuario || !registro._organizacion) return false;
+    // El worker no tiene DOM. El servidor comprueba ambos identificadores
+    // contra la sesión antes de aceptar o rechazar una operación de la cola.
+    if (typeof document === "undefined") return true;
+    const sesion = document.body && document.body.dataset;
+    return sesion && sesion.usuario === String(registro._usuario) &&
+      sesion.organizacion === String(registro._organizacion);
+  }
+
   function agregarPendiente(datos) {
+    if (!corresponde(datos)) return Promise.reject(new Error("Sesión de captura incompleta."));
     return operar("readwrite", (almacen) =>
-      almacen.put({ ...datos, _offline: true, _guardado_en: new Date().toISOString(), _estado: "pendiente", _error: null })
+      almacen.add({ ...datos, _offline: true, _guardado_en: new Date().toISOString(), _estado: "pendiente", _error: null })
     );
   }
 
   function listarPendientes() {
     return operar("readonly", (almacen) => almacen.getAll()).then((lista) =>
-      (lista || []).sort((a, b) => (a._guardado_en < b._guardado_en ? -1 : 1))
+      (lista || []).filter(corresponde).sort((a, b) => (a._guardado_en < b._guardado_en ? -1 : 1))
     );
   }
 
-  function eliminarPendiente(uuidCliente) {
-    return operar("readwrite", (almacen) => almacen.delete(uuidCliente));
+  function eliminarPendiente(uuidCliente, enviado) {
+    return cambiar(uuidCliente, enviado, (almacen) => almacen.delete(uuidCliente));
   }
 
-  async function marcar(uuidCliente, estado, mensaje) {
+  function marcar(uuidCliente, estado, mensaje, enviado) {
+    return cambiar(uuidCliente, enviado, (almacen, registro) => {
+      registro._estado = estado;
+      registro._error = mensaje || null;
+      almacen.put(registro);
+    });
+  }
+
+  async function cambiar(uuidCliente, enviado, accion) {
     const db = await abrirDB();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(ALMACEN, "readwrite");
@@ -69,11 +88,10 @@
       const solicitud = almacen.get(uuidCliente);
       solicitud.onsuccess = () => {
         const registro = solicitud.result;
-        if (registro) {
-          registro._estado = estado;
-          registro._error = mensaje || null;
-          almacen.put(registro);
-        }
+        if (!corresponde(registro)) return;
+        if (enviado && (enviado._usuario !== registro._usuario ||
+            enviado._organizacion !== registro._organizacion || enviado._guardado_en !== registro._guardado_en)) return;
+        accion(almacen, registro);
       };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
@@ -125,7 +143,8 @@
     } catch (error) {
       cuerpo = null;
     }
-    if ((respuesta.status === 200 || respuesta.status === 201) && cuerpo && cuerpo.resultado) {
+    if (cuerpo && ((respuesta.status === 200 && cuerpo.resultado === "ya_existia") ||
+        (respuesta.status === 201 && cuerpo.resultado === "creado"))) {
       return { estado: "ok", cuerpo };
     }
     if (cuerpo && (respuesta.status === 401 || respuesta.status === 409)) {
@@ -155,10 +174,10 @@
       for (const registro of pendientes) {
         const resultado = await enviar(registro);
         if (resultado.estado === "ok") {
-          await eliminarPendiente(registro.uuid_cliente);
+          await eliminarPendiente(registro.uuid_cliente, registro);
           resumen.enviados += 1;
         } else if (resultado.estado === "rechazado") {
-          await marcar(registro.uuid_cliente, "error", resultado.detalle);
+          await marcar(registro.uuid_cliente, "error", resultado.detalle, registro);
           resumen.rechazados += 1;
         } else if (resultado.estado === "sesion") {
           resumen.sesion = resultado.detalle;

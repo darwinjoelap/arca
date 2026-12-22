@@ -224,9 +224,11 @@ def observar(request, casa_id, seccion):
             columnas, filas = tabla(casa, seccion, q, ctx)
             if seccion == "personales":
                 m = ctx.get("miembro")
+                detalle = {"canal": formato or "pantalla"}
+                if m and not request.user.is_superuser:
+                    detalle["miembro"] = m.pk
                 AccesoTecnico.objects.create(actor_id=request.user.pk, region_id=casa.region_id,
-                    casa_id=casa.pk, accion="Consulta de cuentas personales", detalle={
-                        "miembro": m.pk if m else None, "canal": formato or "pantalla"})
+                    casa_id=casa.pk, accion="Consulta de cuentas personales", detalle=detalle)
                 request.consulta_registrada = True
                 if formato:
                     from django.http import HttpResponse

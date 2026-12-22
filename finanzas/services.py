@@ -22,11 +22,22 @@ from .models import Caja, Cuenta, CuotaMiembro, Movimiento, Traslado
 CERO = Decimal("0")
 
 
-def ejercicio_para(organizacion, fecha):
+def ejercicio_para(organizacion, fecha, *, bloquear=False):
     """El ejercicio abierto de la organización que contiene `fecha`, o None."""
-    return Ejercicio.objects.filter(
+    ejercicios = Ejercicio.objects.select_for_update(no_key=True) if bloquear else Ejercicio.objects
+    return ejercicios.filter(
         organizacion=organizacion, cerrado=False, fecha_inicio__lte=fecha, fecha_fin__gte=fecha,
     ).first()
+
+
+def _bloquear_cuentas(organizacion, *cuentas):
+    """Conservar la moneda y la caja validadas hasta terminar la escritura."""
+    esperadas = {c.pk: (c.caja_id, c.moneda) for c in cuentas}
+    filas = Cuenta.objects.select_for_update(no_key=True).filter(
+        organizacion=organizacion, pk__in=esperadas
+    ).order_by("pk").values_list("pk", "caja_id", "moneda")
+    if {pk: (caja, moneda) for pk, caja, moneda in filas} != esperadas:
+        raise ValidationError("La cuenta cambió o no pertenece a la casa. Revise la operación.")
 
 
 def tasa_para(fecha, organizacion=None):
@@ -60,7 +71,7 @@ def tasa_vigente(organizacion=None):
 
 
 @transaction.atomic
-def registrar_movimiento(movimiento, *, membresia):
+def registrar_movimiento(movimiento, *, membresia, verificar_envio=False):
     """Guarda un Movimiento nuevo ya validado por su formulario.
 
     Completa lo que no viene del formulario: ejercicio, tasa, número de vale
@@ -69,14 +80,21 @@ def registrar_movimiento(movimiento, *, membresia):
     """
     organizacion = movimiento.organizacion
 
+    _bloquear_cuentas(organizacion, movimiento.cuenta)
+    ejercicio = ejercicio_para(organizacion, movimiento.fecha, bloquear=True)
     if movimiento.uuid_cliente:
         existente = Movimiento.objects.filter(
             organizacion=organizacion, uuid_cliente=movimiento.uuid_cliente
         ).first()
         if existente:
+            if existente.registrado_por_id != membresia.user_id or (verificar_envio and any(
+                getattr(existente, campo) != getattr(movimiento, campo)
+                for campo in ("tipo", "fecha", "cuenta_id", "concepto_id", "monto", "miembro_id",
+                              "descripcion", "tercero", "referencia")
+            )):
+                raise ValidationError("El identificador ya se utilizó en otro envío. Revise el registro.")
             return existente, False
 
-    ejercicio = ejercicio_para(organizacion, movimiento.fecha)
     if ejercicio is None:
         raise ValidationError({"fecha": "No hay un ejercicio abierto que incluya esa fecha."})
     try:
@@ -119,12 +137,13 @@ def registrar_traslado(traslado, *, usuario):
     `registrar_movimiento`. Si las cuentas tienen la misma moneda, el monto
     que llega es el mismo que sale, se haya escrito lo que se haya escrito."""
     organizacion = traslado.organizacion
+    _bloquear_cuentas(organizacion, traslado.cuenta_origen, traslado.cuenta_destino)
+    ejercicio = ejercicio_para(organizacion, traslado.fecha, bloquear=True)
     if traslado.uuid_cliente:
         existente = Traslado.objects.filter(organizacion=organizacion, uuid_cliente=traslado.uuid_cliente).first()
         if existente:
             return existente, False
 
-    ejercicio = ejercicio_para(organizacion, traslado.fecha)
     if ejercicio is None:
         raise ValidationError({"fecha": "No hay un ejercicio abierto que incluya esa fecha."})
 
@@ -289,6 +308,7 @@ def estado_cuotas(organizacion, ejercicio, hasta=None, membresia=None):
 def registrar_arqueo(*, organizacion, cuenta, contado, fecha, nota, usuario):
     from .models import Arqueo
 
+    _bloquear_cuentas(organizacion, cuenta)
     return Arqueo.objects.create(
         organizacion=organizacion, cuenta=cuenta, fecha=fecha, contado=contado, nota=nota,
         saldo_sistema=saldo_cuenta(cuenta, fecha), realizado_por=usuario,
@@ -298,6 +318,9 @@ def registrar_arqueo(*, organizacion, cuenta, contado, fecha, nota, usuario):
 @transaction.atomic
 def ajustar_arqueo(arqueo, *, membresia):
     """Lleva la diferencia al libro: sobrante como ingreso, faltante como egreso."""
+    from .models import Arqueo
+
+    arqueo.refresh_from_db(from_queryset=Arqueo.objects.select_for_update())
     if arqueo.ajuste_id:
         raise ValidationError("Este arqueo ya tiene su ajuste registrado.")
     if arqueo.cuadra:
@@ -317,6 +340,7 @@ def ajustar_arqueo(arqueo, *, membresia):
 def entregar_anticipo(*, organizacion, cuenta, monto, fecha, motivo, miembro, tercero, membresia):
     from .models import Anticipo
 
+    _bloquear_cuentas(organizacion, cuenta)
     if monto > saldo_cuenta(cuenta):
         raise ValidationError({"monto": "La cuenta no tiene saldo suficiente para entregar ese anticipo."})
     entrega, _ = registrar_movimiento(Movimiento(
@@ -361,6 +385,7 @@ def rendir_anticipo(anticipo, *, fecha, lineas, membresia):
 def anular_anticipo(anticipo, *, usuario, motivo):
     from .models import Anticipo
 
+    anticipo = Anticipo.objects.select_for_update().get(pk=anticipo.pk)
     if anticipo.estado != Anticipo.Estado.PENDIENTE:
         raise ValidationError("Solo se anula un anticipo que sigue por rendir.")
     anticipo.entrega.transicionar(Movimiento.Estado.ANULADO, usuario, motivo=f"Anticipo anulado: {motivo}")

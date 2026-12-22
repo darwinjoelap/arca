@@ -70,12 +70,17 @@ class Cuenta(ModeloDeOrganizacion):
     def __str__(self):
         return f"{self.nombre} ({self.moneda})"
 
+    def tiene_historial(self):
+        return (self.movimientos.exists() or self.eventotransferencia_set.exists()
+                or self.traslados_salientes.exists() or self.traslados_entrantes.exists()
+                or self.arqueos.exists())
+
     def clean(self):
         if self.caja_id and self.organizacion_id and self.caja.organizacion_id != self.organizacion_id:
             raise ValidationError({"caja": "Esa caja es de otra organización."})
         if self.pk:
             anterior = Cuenta.objects.filter(pk=self.pk).values("moneda", "caja_id").first()
-            if anterior and (self.movimientos.exists() or self.eventotransferencia_set.exists()):
+            if anterior and self.tiene_historial():
                 if anterior["moneda"] != self.moneda:
                     raise ValidationError({"moneda": "La cuenta ya tiene movimientos: no se puede cambiar su moneda."})
                 if anterior["caja_id"] != self.caja_id:
@@ -86,8 +91,8 @@ class Cuenta(ModeloDeOrganizacion):
         if self.pk and not self._state.adding:
             anterior = Cuenta.objects.select_for_update().get(pk=self.pk)
             if (anterior.moneda, anterior.caja_id, anterior.organizacion_id) != (
-                    self.moneda, self.caja_id, self.organizacion_id) and self.eventotransferencia_set.exists():
-                raise ValidationError("Cuenta con transferencias. Conserve la casa, la caja y la moneda.")
+                    self.moneda, self.caja_id, self.organizacion_id) and anterior.tiene_historial():
+                raise ValidationError("Cuenta con historial. Conserve la casa, la caja y la moneda.")
         if self.caja_id and self.caja.organizacion_id != self.organizacion_id:
             raise ValidationError("La caja es de otra organización.")
         super().save(*args, **kwargs)
@@ -284,6 +289,7 @@ class Movimiento(MontoBimonedaMixin, ModeloDeOrganizacion):
     @transaction.atomic
     def transicionar(self, nuevo_estado, usuario, motivo=None):
         """Único método que cambia `estado`."""
+        self.refresh_from_db(from_queryset=Movimiento.objects.select_for_update())
         if self.miembro_id:
             from organizaciones.models import Membresia
             from regiones.models import TrasladoMiembro
@@ -406,7 +412,9 @@ class Traslado(ModeloDeOrganizacion):
             raise ValidationError("El ejercicio es de otra organización.")
         super().save(*args, **kwargs)
 
+    @transaction.atomic
     def anular(self, usuario, motivo):
+        self.refresh_from_db(from_queryset=Traslado.objects.select_for_update())
         if self.estado == self.Estado.ANULADO:
             raise ValidationError("Este traslado ya está anulado.")
         if not (motivo or "").strip():

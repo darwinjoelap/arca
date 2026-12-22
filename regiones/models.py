@@ -28,7 +28,12 @@ class Region(models.Model):
     @transaction.atomic
     def save(self, *args, **kwargs):
         nueva = self._state.adding
+        suspender = (not nueva and not self.activa and "activa" in (kwargs.get("update_fields") or {"activa"})
+                     and Region.objects.select_for_update().filter(pk=self.pk, activa=True).exists())
         super().save(*args, **kwargs)
+        if suspender:
+            from .equipo import revocar
+            revocar(AccesoRegional.objects.filter(region=self, activo=True).values("usuario_id"))
         if nueva:
             sembrar(self, TipoCompartido)
             for nombre in PERFILES_INICIALES:
@@ -169,6 +174,17 @@ class VinculoConcepto(models.Model):
 
 
 class AccesoTecnico(models.Model):
+    @classmethod
+    def historial_visible(cls, actor, region):
+        if actor.is_superuser:
+            return cls.objects.all()
+        # El actor es un identificador técnico sin FK. Excluir también los huérfanos.
+        regionales = AccesoRegional.objects.filter(
+            region=region, usuario__is_superuser=False, usuario__is_staff=False,
+            usuario__organizacion_cuenta__isnull=True,
+        ).values("usuario_id")
+        return cls.objects.filter(region_id=region.pk, actor_id__in=regionales)
+
     region_id = models.PositiveBigIntegerField(null=True, db_index=True)
     acceso_id = models.PositiveBigIntegerField(null=True, db_index=True)
     detalle = models.JSONField(default=dict, blank=True)

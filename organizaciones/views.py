@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -19,7 +19,7 @@ from django.views.generic import CreateView, ListView, UpdateView
 from core.auditoria import registrar
 from core.middleware import CLAVE_SESION
 from core.mixins import SUPERVISAR, DeLaOrganizacionMixin, PermisoRequeridoMixin, requiere_permiso
-from core.models import RegistroAuditoria
+from core.models import RegistroAuditoria, Usuario
 from core.utils import eliminar_protegido
 
 from .forms import (
@@ -287,6 +287,7 @@ def miembro_dar_acceso(request, pk):
 
 @requiere_permiso()
 @require_POST
+@transaction.atomic
 def miembro_toggle_activa(request, pk):
     """Activa o desactiva la MEMBRESÍA, no al usuario: la persona puede seguir
     perteneciendo a otras organizaciones."""
@@ -307,6 +308,9 @@ def miembro_toggle_activa(request, pk):
         return redirect("organizaciones:miembro_lista")
     membresia.activa = not membresia.activa
     membresia.save(update_fields=["activa"])
+    if not membresia.activa and membresia.user_id:
+        Usuario.objects.filter(pk=membresia.user_id, organizacion_cuenta=request.organizacion).update(
+            version_sesion=F("version_sesion") + 1)
     registrar(
         request, Accion.ACTIVAR_MIEMBRO if membresia.activa else Accion.DESACTIVAR_MIEMBRO,
         modelo="Membresia", objeto_id=membresia.pk, descripcion=f"{membresia.nombre} ({membresia.usuario_texto})",
@@ -343,9 +347,14 @@ class EjercicioCreateView(_EjercicioFormMixin, CreateView):
 
 
 class EjercicioUpdateView(_EjercicioFormMixin, UpdateView):
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def get_queryset(self):
-        # Un ejercicio cerrado ya no se edita.
-        return super().get_queryset().filter(cerrado=False)
+        # Una edición iniciada antes del cierre tampoco puede reabrirlo.
+        qs = super().get_queryset().filter(cerrado=False)
+        return qs.select_for_update() if self.request.method == "POST" else qs
 
     def form_valid(self, form):
         messages.success(self.request, f"Ejercicio «{form.instance.nombre}» actualizado.")
@@ -354,13 +363,14 @@ class EjercicioUpdateView(_EjercicioFormMixin, UpdateView):
 
 @requiere_permiso()
 @require_POST
+@transaction.atomic
 def ejercicio_activar(request, pk):
-    ejercicio = get_object_or_404(Ejercicio, pk=pk, organizacion=request.organizacion, cerrado=False)
-    with transaction.atomic():
-        # Primero se apaga el anterior: la restricción permite uno solo activo.
-        Ejercicio.objects.filter(organizacion=request.organizacion, activo=True).exclude(pk=ejercicio.pk).update(activo=False)
-        ejercicio.activo = True
-        ejercicio.save(update_fields=["activo"])
+    ejercicio = get_object_or_404(Ejercicio.objects.select_for_update(), pk=pk,
+                                  organizacion=request.organizacion, cerrado=False)
+    # Primero se apaga el anterior, la restricción permite uno solo activo.
+    Ejercicio.objects.filter(organizacion=request.organizacion, activo=True).exclude(pk=ejercicio.pk).update(activo=False)
+    ejercicio.activo = True
+    ejercicio.save(update_fields=["activo"])
     registrar(request, Accion.ACTIVAR_EJERCICIO, modelo="Ejercicio", objeto_id=ejercicio.pk, descripcion=ejercicio.nombre)
     messages.success(request, f"«{ejercicio.nombre}» es ahora el ejercicio activo.")
     return redirect("organizaciones:ejercicio_lista")
@@ -368,8 +378,10 @@ def ejercicio_activar(request, pk):
 
 @requiere_permiso()
 @require_POST
+@transaction.atomic
 def ejercicio_cerrar(request, pk):
-    ejercicio = get_object_or_404(Ejercicio, pk=pk, organizacion=request.organizacion, cerrado=False)
+    ejercicio = get_object_or_404(Ejercicio.objects.select_for_update(), pk=pk,
+                                  organizacion=request.organizacion, cerrado=False)
     ejercicio.cerrado = True
     ejercicio.activo = False
     ejercicio.cerrado_por = request.user
@@ -382,8 +394,10 @@ def ejercicio_cerrar(request, pk):
 
 @requiere_permiso()
 @require_POST
+@transaction.atomic
 def ejercicio_eliminar(request, pk):
-    ejercicio = get_object_or_404(Ejercicio, pk=pk, organizacion=request.organizacion, cerrado=False)
+    ejercicio = get_object_or_404(Ejercicio.objects.select_for_update(), pk=pk,
+                                  organizacion=request.organizacion, cerrado=False)
     return eliminar_protegido(request, ejercicio, "organizaciones:ejercicio_lista")
 
 

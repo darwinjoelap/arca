@@ -23,7 +23,7 @@ Lista para hacerlo una vez, en orden. Los nombres de botones de Railway y GitHub
 | `SECRET_KEY` | una clave nueva (ver abajo); no reutilices la de tu `.env` |
 | `DATABASE_URL` | referencia a la base: `${{Postgres.DATABASE_URL}}` |
 | `ALLOWED_HOSTS` | vacío si usas solo el dominio de Railway; tu dominio propio si lo tienes |
-| `CSRF_TRUSTED_ORIGINS` | vacío, o `https://tu-dominio.com` si usas dominio propio |
+| `CSRF_TRUSTED_ORIGINS` | Vacío para formularios del mismo origen. No confiar en el dominio anterior ni en el comodín para solicitudes cruzadas. |
 | `ARCA_ADMIN_USUARIO` | el usuario de tu cuenta de plataforma |
 | `ARCA_ADMIN_CLAVE` | la clave temporal (12 o más caracteres) |
 
@@ -34,7 +34,7 @@ python -c "import secrets; print(secrets.token_urlsafe(60))"
 ```
 
 El dominio que da Railway se acepta solo (variable `RAILWAY_PUBLIC_DOMAIN`, que Railway define). Un dominio
-propio hay que escribirlo en `ALLOWED_HOSTS` y en `CSRF_TRUSTED_ORIGINS`.
+propio debe figurar en `ALLOWED_HOSTS`. Aplicar los [controles de publicación y reversión de 7C](DIA_7C.md) antes de cualquier cambio.
 
 ## 3. Primer arranque
 

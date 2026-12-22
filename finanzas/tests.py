@@ -427,6 +427,15 @@ class TrasladosTests(LibroMixin, TestCase):
         self.assertEqual(saldo_cuenta(self.usd), D("30"))
         self.assertEqual(t.tasa_implicita, D("125"))
 
+    def test_anulacion_simultanea_conserva_el_primer_motivo(self):
+        t = self.tras(self.usd, self.ves, "10")
+        anterior = Traslado.objects.get(pk=t.pk)
+        t.anular(self.director.user, "Corrección")
+        with self.assertRaises(ValidationError):
+            anterior.anular(self.director.user, "Segundo intento")
+        t.refresh_from_db()
+        self.assertEqual(t.motivo_anulacion, "Corrección")
+
     def test_anular_devuelve_los_saldos(self):
         t = self.tras(self.usd, self.ves, "10")
         with self.assertRaises(ValidationError):

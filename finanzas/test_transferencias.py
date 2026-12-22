@@ -79,6 +79,32 @@ class TransferenciasTests(Datos, TestCase):
         panel = self.client.get("/regional/", {"region": self.r.pk}, HTTP_HOST="arcadeo.app")
         self.assertEqual(panel.context["saldo"], 200)
 
+    def test_flujos_congelados_separados_de_transferencias_y_saldos(self):
+        from cambio.models import TasaCambio
+        from .services import registrar_movimiento
+
+        TasaCambio.objects.create(fecha=ENERO, valor=40, fuente="bcv")
+        TasaCambio.objects.create(fecha=FEBRERO, valor=50, fuente="bcv")
+        for actor, cuenta, tipo, monto in [(self.a, self.origen, "ingreso", 11), (self.b, self.destino, "egreso", 3)]:
+            registrar_movimiento(Movimiento(organizacion=actor.organizacion, fecha=ENERO, cuenta=cuenta,
+                                           tipo=tipo, monto=Decimal(monto), descripcion="Prueba"), membresia=actor)
+        enviar(self.a, **self.datos)
+        self.assertEqual(self.informe("resumen").context["rep"].filas[-1].celdas[1:], [11, 3, 8, 183])
+        self.assertEqual(self.informe("resumen", moneda="VES").context["rep"].filas[-1].celdas[1:], [440, 120, 320, None])
+        self.recibir()
+        self.assertEqual(self.informe("resumen", hasta=FEBRERO).context["rep"].filas[-1].celdas[1:], [11, 3, 8, 208])
+        self.assertEqual(self.informe("resumen", desde=FEBRERO, hasta=FEBRERO).context["rep"].filas[-1].celdas[1:],
+                         [0, 0, 0, 208])
+
+    def test_alerta_solo_para_la_casa_que_debe_resolver(self):
+        enviar(self.a, **self.datos)
+        a, b = self.a.organizacion_id, self.b.organizacion_id
+        self.assertNotContains(self.informe("alertas", casa=a), "Recepción pendiente")
+        self.assertContains(self.informe("alertas", casa=b), "Recepción pendiente")
+        resolver(self.b, self.uid, "rechazada", ENERO, motivo="Error")
+        self.assertNotContains(self.informe("alertas", casa=b), "Devolución pendiente")
+        self.assertContains(self.informe("alertas", casa=a), "Devolución pendiente")
+
     def test_subconjuntos(self):
         enviar(self.a, **self.datos)
         self.recibir()

@@ -47,6 +47,38 @@ class EquipoTests(DatosCambio, TestCase):
                      activo=True, clave_actual="prueba", anterior=self.titular.pk, revision=0, sustituir=True)
         return self.client.post(self.admin, {**datos, **extra}, **ADMIN)
 
+    def test_historial_regional_excluye_operaciones_privadas_de_plataforma(self):
+        casa = f"/regional/administracion/{self.r.pk}/{self.a.pk}/"
+        for actor in (self.u, self.root):
+            AccesoTecnico.objects.create(actor_id=actor.pk, casa_id=self.a.pk, region_id=self.r.pk,
+                                          accion="Administración · prueba")
+            AccesoTecnico.objects.create(actor_id=actor.pk, region_id=self.r.pk, acceso_id=self.delegado.pk,
+                                          accion="Actualización de ficha")
+        for url, clave in [(casa, "historial"), (self.usuarios, "eventos")]:
+            respuesta = self.client.get(url, HTTP_HX_REQUEST="true", **REG)
+            self.assertEqual([evento.actor_id for evento in respuesta.context[clave]], [self.u.pk])
+        self.client.force_login(self.root)
+        self.assertEqual(len(self.client.get(self.admin, **ADMIN).context["eventos"]), 2)
+
+    def test_soporte_registra_casa_y_canal_sin_identificar_a_la_persona(self):
+        self.client.force_login(self.root)
+        for formato in ("", "pdf", "excel"):
+            r = self.client.get(self.url, {"miembro": self.m.pk, "formato": formato}, **ADMIN)
+            self.assertEqual(r.status_code, 200)
+            evento = AccesoTecnico.objects.get(actor_id=self.root.pk, casa_id=self.a.pk,
+                                               detalle__canal=formato or "pantalla")
+            self.assertNotIn("miembro", evento.detalle)
+
+    def test_reactivar_la_region_no_reabre_sesiones(self):
+        self.assertEqual(self.client.get(self.usuarios, **REG).status_code, 200)
+        self.r.activa = False
+        self.r.save(update_fields=["activa"])
+        self.r.activa = True
+        self.r.save(update_fields=["activa"])
+        self.assertFalse(self.client.get(self.usuarios, **REG).wsgi_request.user.is_authenticated)
+        self.lector.refresh_from_db()
+        self.assertEqual(self.lector.version_sesion, 1)
+
     def test_tres_perfiles_vacios_y_nueve_grupos(self):
         self.assertEqual(set(TipoRegional.objects.filter(region=self.r, permisos=[]).values_list(
             "nombre", flat=True)), set(PERFILES_INICIALES))

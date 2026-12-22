@@ -27,10 +27,11 @@ Accion = RegistroAuditoria.Accion
 VER = "puede_ver_presupuesto"
 
 
-def _presupuesto(request, pk):
-    return get_object_or_404(
-        Presupuesto.objects.select_related("caja", "ejercicio", "aprobado_por"), pk=pk, organizacion=request.organizacion
-    )
+def _presupuesto(request, pk, *, bloquear=False):
+    consulta = Presupuesto.objects.select_related("caja", "ejercicio", "aprobado_por")
+    if bloquear and request.method == "POST":
+        consulta = consulta.select_for_update(of=("self", "ejercicio"))
+    return get_object_or_404(consulta, pk=pk, organizacion=request.organizacion)
 
 
 @requiere_permiso(VER)
@@ -42,9 +43,13 @@ def lista(request):
 
 
 @requiere_permiso()
+@transaction.atomic
 def crear(request):
     form = PresupuestoForm(request.POST or None, organizacion=request.organizacion)
     if request.method == "POST" and form.is_valid():
+        from organizaciones.models import Ejercicio
+        get_object_or_404(Ejercicio.objects.select_for_update(), organizacion=request.organizacion,
+                          pk=form.cleaned_data["ejercicio"].pk, cerrado=False)
         presupuesto = form.save()
         registrar(request, Accion.CREAR_PRESUPUESTO, modelo="Presupuesto", objeto_id=presupuesto.pk,
                   descripcion=f"{presupuesto} ({presupuesto.moneda})")
@@ -92,11 +97,12 @@ def _leer_monto(texto):
 
 
 @requiere_permiso()
+@transaction.atomic
 def editar(request, pk):
     """Una sola pantalla con todos los conceptos de la caja y su monto mensual."""
-    presupuesto = _presupuesto(request, pk)
+    presupuesto = _presupuesto(request, pk, bloquear=True)
     if not presupuesto.editable:
-        messages.info(request, "Este presupuesto está aprobado. Reábrelo para cambiarlo.")
+        messages.info(request, "Solo se puede modificar un borrador de un ejercicio abierto.")
         return redirect("presupuestos:detalle", pk=pk)
 
     conceptos = sorted(
@@ -195,9 +201,10 @@ def editar(request, pk):
 
 @requiere_permiso()
 @require_POST
+@transaction.atomic
 def aprobar(request, pk):
-    presupuesto = _presupuesto(request, pk)
-    if presupuesto.estado == Presupuesto.Estado.BORRADOR:
+    presupuesto = _presupuesto(request, pk, bloquear=True)
+    if presupuesto.editable:
         presupuesto.estado = Presupuesto.Estado.APROBADO
         presupuesto.aprobado_por = request.user
         presupuesto.fecha_aprobacion = timezone.now()
@@ -209,8 +216,9 @@ def aprobar(request, pk):
 
 @requiere_permiso()
 @require_POST
+@transaction.atomic
 def reabrir(request, pk):
-    presupuesto = _presupuesto(request, pk)
+    presupuesto = _presupuesto(request, pk, bloquear=True)
     if presupuesto.estado == Presupuesto.Estado.APROBADO and not presupuesto.ejercicio.cerrado:
         presupuesto.estado = Presupuesto.Estado.BORRADOR
         presupuesto.save(update_fields=["estado"])
@@ -221,10 +229,11 @@ def reabrir(request, pk):
 
 @requiere_permiso()
 @require_POST
+@transaction.atomic
 def eliminar(request, pk):
-    presupuesto = _presupuesto(request, pk)
-    if presupuesto.estado != Presupuesto.Estado.BORRADOR:
-        messages.error(request, "Un presupuesto aprobado no se elimina. Reábrelo primero.")
+    presupuesto = _presupuesto(request, pk, bloquear=True)
+    if not presupuesto.editable:
+        messages.error(request, "Solo se puede eliminar un borrador de un ejercicio abierto.")
         return redirect("presupuestos:detalle", pk=pk)
     nombre = str(presupuesto)
     presupuesto.delete()

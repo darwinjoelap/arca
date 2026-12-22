@@ -49,6 +49,7 @@ def validar(form):
 
 def auditar(actor, casa, accion):
     AccesoTecnico.objects.create(actor_id=actor.pk, casa_id=casa.pk if casa else None,
+                                 region_id=casa.region_id if casa else None,
                                  accion=("Administración · " + accion)[:80])
 
 
@@ -228,7 +229,8 @@ def consola(request, region_id, casa_id=None):
                 ctx["ficha"] = DatosCasa(request.POST, instance=Organizacion.objects.get(pk=casa_id) if casa else None)
     if casa:
         ctx.update(director=casa.director, transito=en_transito(casa),
-            historial=AccesoTecnico.objects.filter(casa_id=casa.pk, accion__startswith="Administración ·").order_by("-pk")[:30])
+            historial=AccesoTecnico.historial_visible(u, region).filter(
+                casa_id=casa.pk, accion__startswith="Administración ·").order_by("-pk")[:30])
         if request.GET.get("baja") or request.POST.get("accion") == "eliminar":
             resumen, inicio, motivos, _ = evaluar(casa)
             from .monitor import baja_permitida

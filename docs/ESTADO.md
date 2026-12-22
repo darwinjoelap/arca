@@ -1,5 +1,13 @@
 # Estado del proyecto
 
+## Día 7C · Auditoría y punto de continuación
+
+Retomar en `feature/arcadeo-launch`, desde el commit local **ARCA · Día 7C · Integridad financiera, privacidad y validación del candidato**, hijo de `b87f352a11ddac0ea65d1c3b5937b4822108d65a`. Recuperar el SHA exacto con `git log -1 --format=%H --fixed-strings --grep="Día 7C · Integridad financiera" feature/arcadeo-launch`. La rama principal permanece en `bd0a102e79d3652aafd6e714725973d093c13909`.
+
+**Detenido para aprobación del propietario.** Leer [auditoría y controles de salida](DIA_7C.md). La referencia fue de 397 pruebas. Pasaron las 416 finales en PostgreSQL 18 aislado. El ensayo de la copia cifrada de 7A incluyó `organizaciones.0009` y `regiones.0006` sin diferencias contables ni permisos individuales nuevos. No se agregaron migraciones. Se validó la simulación de correspondencias únicamente con fichas ficticias. Los diagnósticos y saldos reales permanecen fuera de Git.
+
+La próxima decisión es el tratamiento de operaciones previas al cierre de un ejercicio y la revisión privada de fichas, región y titular. Sigue pendiente la homologación. Resolver el aviso de Pillow y completar las verificaciones externas. Cada publicación, integración, cambio de infraestructura y despliegue necesita autorización expresa. No se modificó producción.
+
 ## Día 7B complementario · Privacidad y administración regional
 
 ### Punto de continuación

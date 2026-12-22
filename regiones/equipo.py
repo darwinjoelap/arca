@@ -336,7 +336,7 @@ def equipo(request, region, recurso, pk, datos):
             if pk:
                 obj.refresh_from_db()
             titular = usuarios.filter(responsable=True, activo=True).first()
-    eventos = AccesoTecnico.objects.filter(region_id=region.pk).filter(
+    eventos = AccesoTecnico.historial_visible(request.user, region).filter(region_id=region.pk).filter(
         Q(acceso_id__isnull=False) | Q(detalle__has_key="cargo"))
     if pk:
         eventos = eventos.filter(acceso_id=pk)

@@ -47,8 +47,12 @@ def arqueo_nuevo(request):
     form = ArqueoForm(request.POST or None, organizacion=organizacion, initial={"cuenta": request.GET.get("cuenta")})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        arqueo = services.registrar_arqueo(organizacion=organizacion, cuenta=d["cuenta"], contado=d["contado"],
-                                           fecha=d["fecha"], nota=d["nota"], usuario=request.user)
+        try:
+            arqueo = services.registrar_arqueo(organizacion=organizacion, cuenta=d["cuenta"], contado=d["contado"],
+                                               fecha=d["fecha"], nota=d["nota"], usuario=request.user)
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+            return redirect(request.path)
         registrar(request, Accion.REGISTRAR_ARQUEO, modelo="Arqueo", objeto_id=arqueo.pk,
                   descripcion=f"{arqueo.cuenta} · sistema {arqueo.saldo_sistema:.2f} · contado {arqueo.contado:.2f} · "
                   f"diferencia {arqueo.diferencia:+.2f} {arqueo.cuenta.moneda}")

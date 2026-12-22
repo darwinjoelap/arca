@@ -208,8 +208,8 @@ def transferencias(ctx, avisos):
         if pendiente:
             casa = t.destino_id if ultimo.tipo == "enviada" else t.origen_id
             motivo = "Recepción pendiente" if ultimo.tipo == "enviada" else "Devolución pendiente"
-            nombre = ids.get(casa, ids.get(t.origen_id) or ids.get(t.destino_id))
-            pendientes.add((nombre, f"{motivo} al {fin}", "transferencias"))
+            if casa in ids:
+                pendientes.add((ids[casa], f"{motivo} al {fin}", "transferencias"))
     avisos.extend(sorted(pendientes))
     filas.extend([*clave, *valores] for clave, valores in agrupados.items())
     rep = tabla("transferencias", "Transferencias entre casas", ["Trayecto", "Alcance", "Estado al corte",

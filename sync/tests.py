@@ -101,6 +101,49 @@ class ApiMovimientoTests(LibroMixin, TestCase):
         self.assertTrue(r.json()["por_aprobar"])
         self.assertEqual(Movimiento.objects.get().estado, "registrado")
 
+    def test_pendiente_sin_identidad_completa_se_conserva(self):
+        self.entrar("tesorero")
+        for identidad in [{}, {"_usuario": self.tesorero.user_id}, {"_organizacion": self.org.pk},
+                          {"_usuario": "", "_organizacion": self.org.pk}]:
+            self.assertEqual(self.enviar(self.carga(_offline=True, **identidad)).status_code, 409)
+        self.assertFalse(Movimiento.objects.exists())
+
+    def test_un_uuid_no_confirma_otro_contenido_ni_revela_un_vale_ajeno(self):
+        self.entrar("tesorero")
+        datos = self.carga()
+        self.assertEqual(self.enviar(datos).status_code, 201)
+        for usuario, cambios in [("tesorero", {"monto": "12.51"}), ("tesorero", {"tercero": "Otro"}),
+                                 ("comprador", {})]:
+            self.entrar(usuario)
+            r = self.enviar({**datos, **cambios})
+            self.assertEqual(r.status_code, 422)
+            self.assertFalse({"resultado", "id", "numero_vale", "url"}.intersection(r.json()))
+        self.assertEqual(Movimiento.objects.get().monto, Decimal("12.50"))
+
+    def test_el_dominio_anterior_no_autoriza_post_cruzado(self):
+        import os
+        import runpy
+        from unittest.mock import patch
+
+        from django.test import Client
+
+        anterior = "arca.up.railway.app"
+        with patch.dict(os.environ, RAILWAY_PUBLIC_DOMAIN=anterior):
+            produccion = runpy.run_module("config.settings.production")
+        self.assertIn(anterior, produccion["ALLOWED_HOSTS"])
+        casa = f"{self.org.slug}.arcadeo.app"
+        with self.settings(ALLOWED_HOSTS=[casa, anterior],
+                           CSRF_TRUSTED_ORIGINS=produccion["CSRF_TRUSTED_ORIGINS"]):
+            navegador = Client(enforce_csrf_checks=True)
+            navegador.force_login(self.tesorero.user)
+            pagina = reverse("finanzas:egreso_registrar")
+            navegador.get(pagina, HTTP_HOST=casa, secure=True)
+            datos = dict(HTTP_HOST=casa, secure=True, content_type="application/json",
+                         HTTP_X_CSRFTOKEN=navegador.cookies["csrftoken"].value, data=json.dumps(self.carga()))
+            self.assertEqual(navegador.post(URL, HTTP_ORIGIN=f"https://{anterior}", **datos).status_code, 403)
+            self.assertEqual(navegador.post(URL, HTTP_ORIGIN=f"https://{casa}", **datos).status_code, 201)
+            self.assertEqual(Movimiento.objects.count(), 1)
+
     def test_solo_post(self):
         self.entrar("tesorero")
         self.assertEqual(self.client.get(URL).status_code, 405)

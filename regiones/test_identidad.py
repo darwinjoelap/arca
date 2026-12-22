@@ -158,6 +158,52 @@ class IdentidadTests(DatosCambio, TestCase):
         self.client.force_login(admin)
         self.assertEqual(self.client.get(self.url, HTTP_HOST="admin.arcadeo.app").context["activos"], 3)
 
+    def test_simular_homologacion_sin_cambiar_identidad_ni_saldos(self):
+        from django.db import transaction
+        from personal.models import MovimientoPersonal
+
+        casa, director, _ = crear_organizacion(nombre="Ejemplo", usuario_director="dir", clave="prueba")
+        anterior = TipoMiembro.objects.create(organizacion=casa, nombre="Residente", tiene_cuenta_personal=True)
+        fichas = [Membresia.objects.create(organizacion=casa, tipo=anterior, nombre_visible=f"Ejemplo {n}")
+                  for n in range(5)]
+        ids = [m.pk for m in fichas]
+        original = MovimientoPersonal.objects.create(organizacion=casa, membresia=fichas[0],
+            tipo="ingreso", monto=5, moneda="USD", tasa=self.tasa, descripcion="Inicio", fecha=timezone.localdate())
+        usuarios = Usuario.objects.count()
+        with transaction.atomic():
+            casa = type(casa).objects.select_for_update().get(pk=casa.pk, region__isnull=True)
+            casa.region = self.r
+            casa.save(update_fields=["region"])
+            self.assertEqual(casa.director.pk, director.pk)
+            self.assertTrue(casa.director.es_residente)
+            # El nombre heredado coincide con un perfil. Solo el código del plan decide.
+            for i, codigo in enumerate(("subdirector", "residente", "residente", "residente")):
+                m = Membresia.objects.select_for_update().get(organizacion=casa, pk=ids[i], tipo=anterior)
+                acceso = DarAccesoForm({"username": f"ficticio{i}"}, organizacion=casa, membresia=m)
+                self.assertTrue(acceso.is_valid(), acceso.errors)
+                acceso.save()
+                perfil = TipoMiembro.objects.get(organizacion=casa, compartido__region=self.r,
+                                                 compartido__codigo=codigo)
+                edicion = MiembroEditarForm({"tipo": perfil.pk, "nombre_visible": m.nombre}, membresia=m,
+                                            organizacion=casa, actor=casa.director)
+                self.assertTrue(edicion.is_valid(), edicion.errors)
+                m = edicion.save()
+                self.assertEqual(m.es_administrador, codigo == "subdirector")
+                self.assertTrue(m.es_residente and m.tiene_permiso("tiene_cuenta_personal"))
+                self.assertTrue(m.user.debe_cambiar_clave)
+                self.assertFalse(m.consulta_personal_ajena)
+            self.assertTrue(Membresia.objects.filter(pk=ids[-1], tipo=anterior, user=None).exists())
+            self.assertEqual(Membresia.objects.filter(organizacion=casa).count(), 6)
+            self.assertEqual(saldo(fichas[0]), (50, 5))
+            transaction.set_rollback(True)
+        casa.refresh_from_db()
+        self.assertIsNone(casa.region_id)
+        self.assertEqual(Membresia.objects.filter(pk__in=ids, tipo=anterior, user=None).count(), 5)
+        self.assertEqual(Usuario.objects.count(), usuarios)
+        self.assertFalse(Cargo.objects.filter(miembro_id__in=ids).exists())
+        original.refresh_from_db()
+        self.assertEqual((original.membresia_id, saldo(fichas[0])), (ids[0], (50, 5)))
+
     def test_informe_previo(self):
         copia = StringIO()
         call_command("revisar_tipos", slug=self.a.slug, stdout=copia)

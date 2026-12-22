@@ -2,6 +2,13 @@
 
 Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un resultado verificable. Los cambios de producción requieren autorización expresa.
 
+## Día 7C · Puerta de salida
+
+- [x] Restauración aislada del respaldo de 7A, comparación por etapas y revisión de las dos migraciones de 7B.
+- [x] Revisión de privilegios, privacidad, concurrencia y saldos. Simulación de homologación ficticia y reversión. 416 pruebas aprobadas.
+- [ ] Resolver decisiones contables y correspondencias privadas, revisar Pillow y verificar barreras externas antes de publicar.
+- [ ] Completar [la lista de comprobación de 7C](DIA_7C.md) y el ensayo de recuperación del corte. No iniciar producción sin aprobación.
+
 ## Día 1 — Estabilización y pruebas
 
 - [x] Partir de main limpio y sincronizado en bd0a102. Crear feature/arcadeo-launch.

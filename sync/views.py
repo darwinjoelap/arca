@@ -76,15 +76,16 @@ def api_movimiento(request):
 
     # Lo capturó otra persona, o esta misma en otra organización, en este
     # mismo teléfono: no se guarda a nombre de quien tiene la sesión ahora.
-    if str(datos.get("_usuario") or request.user.pk) != str(request.user.pk) or \
-            str(datos.get("_organizacion") or organizacion.pk) != str(organizacion.pk):
+    identificado = datos.get("_offline") or "_usuario" in datos or "_organizacion" in datos
+    if identificado and (str(datos.get("_usuario")) != str(request.user.pk) or
+                         str(datos.get("_organizacion")) != str(organizacion.pk)):
         return _rechazo(
             409, "Esto se registró con otro usuario u otra organización. Se enviará cuando esa sesión esté abierta.",
             codigo="otra_sesion",
         )
 
     tipo = datos.get("tipo")
-    if tipo not in PERMISO_POR_TIPO:
+    if not isinstance(tipo, str) or tipo not in PERMISO_POR_TIPO:
         return _rechazo(422, "Falta indicar si es un ingreso o un egreso.")
     if not tiene_permiso(request, PERMISO_POR_TIPO[tipo]):
         return _rechazo(403, "No tienes permiso para registrar este tipo de movimiento.")
@@ -98,7 +99,7 @@ def api_movimiento(request):
     movimiento = form.save(commit=False)
     movimiento.uuid_cliente = form.cleaned_data["uuid_cliente"]
     try:
-        movimiento, creado = registrar_movimiento(movimiento, membresia=request.membresia)
+        movimiento, creado = registrar_movimiento(movimiento, membresia=request.membresia, verificar_envio=True)
     except ValidationError as error:
         errores = error.message_dict if hasattr(error, "message_dict") else {"__all__": error.messages}
         return _rechazo(422, _resumen_errores(errores), errores=errores)

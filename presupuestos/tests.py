@@ -39,6 +39,20 @@ class PresupuestoMixin(LibroMixin):
         return registrar_movimiento(m, membresia=self.director)[0]
 
 
+class CierreTests(PresupuestoMixin, TestCase):
+    def test_un_cierre_impide_aprobar_y_eliminar_borradores(self):
+        self.entrar("dir_a")
+        self.client.post(reverse("organizaciones:ejercicio_cerrar", args=[self.ejercicio.pk]))
+        self.ejercicio.refresh_from_db()
+        self.assertTrue(self.ejercicio.cerrado)
+        for accion in ("aprobar", "eliminar", "editar"):
+            with self.subTest(accion=accion):
+                self.client.post(reverse(f"presupuestos:{accion}", args=[self.p.pk]))
+                self.p.refresh_from_db()
+                self.assertEqual(self.p.estado, Presupuesto.Estado.BORRADOR)
+                self.assertEqual(self.p.partidas.count(), 2)
+
+
 class ComparativoTests(PresupuestoMixin, TestCase):
     def test_mes_y_acumulado(self):
         self.gasto(date(2026, 1, 10), "80")

@@ -11,6 +11,7 @@ Quién ve qué en el libro:
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -132,7 +133,7 @@ def movimiento_registrar(request, tipo):
         movimiento = form.save(commit=False)
         movimiento.uuid_cliente = form.cleaned_data.get("uuid_cliente")
         try:
-            movimiento, creado = registrar_movimiento(movimiento, membresia=request.membresia)
+            movimiento, creado = registrar_movimiento(movimiento, membresia=request.membresia, verificar_envio=True)
         except ValidationError as error:
             if hasattr(error, "message_dict"):
                 for campo, mensajes in error.message_dict.items():
@@ -293,7 +294,11 @@ def traslado_anular(request, pk):
         return redirect("finanzas:traslado_lista")
     form = AnularForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        traslado.anular(request.user, form.cleaned_data["motivo"])
+        try:
+            traslado.anular(request.user, form.cleaned_data["motivo"])
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+            return redirect("finanzas:traslado_lista")
         registrar(request, Accion.ANULAR_TRASLADO, modelo="Traslado", objeto_id=traslado.pk,
                   descripcion=f"{traslado} · Motivo: {traslado.motivo_anulacion}")
         messages.success(request, "Traslado anulado.")
@@ -375,6 +380,14 @@ class CuentaCreateView(_CuentaMixin, CreateView):
 
 
 class CuentaUpdateView(_CuentaMixin, UpdateView):
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        return qs.select_for_update(of=("self",)) if self.request.method == "POST" else qs
+
     def form_valid(self, form):
         if "saldo_inicial" in form.changed_data:
             # Mover el saldo inicial cambia el saldo sin un movimiento: se anota aparte.
