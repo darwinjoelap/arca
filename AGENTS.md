@@ -2,7 +2,7 @@
 
 ## Arquitectura y decisiones
 
-Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-84 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
+Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-89 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
 
 Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve identidad, permisos y bitácora. organizaciones administra membresías, ejercicios y plataforma. finanzas concentra el libro y los traslados. presupuestos, reportes, inventario y personal mantienen sus propias reglas. cambio administra tasas y sync recibe movimientos con o sin conexión. Mantener las reglas en servicios compartidos por las distintas vías de entrada.
 
@@ -62,3 +62,10 @@ Aplicar A-80 y A-81 al corregir residencias o cambiar la paginación. Verificar 
 ## Día 7B complementario · A-82 a A-84
 
 Reutilizar TipoRegional y AccesoRegional. Consultar regiones/services.py en cada petición. El permiso delegar es exclusivo del titular. Los permisos individuales nulos heredan el cargo y una lista vacía retira las capacidades. Usar regiones/equipo.py para reautenticar, serializar cambios de titular, invalidar sesiones y registrar el historial. Conservar Factor y las residencias al sustituir un acceso. Probar orígenes, dos regiones, concurrencia, formularios obsoletos y cada formato. Nunca inferir privilegios a partir de un nombre. Revisar docs/CIERRE_7B_COMPLEMENTARIO.md antes de publicar.
+
+## Día 7D · Cargos y homologación
+
+- Aplicar A-85 a A-89. Venezuela es la región inicial. Conservar la arquitectura multirregional y respetar la inmutabilidad de los ejercicios cerrados.
+- No exigir los tres cargos locales simultáneamente ni crear miembros para cubrir vacantes. Respetar el flujo de dirección única y las designaciones posteriores por las interfaces autorizadas.
+- El superadministrador registra al titular desde admin.arcadeo.app. No exigir su identidad ni residencia antes del despliegue. Mantener separadas las identidades de acceso central y local.
+- Al homologar Arenales, conservar las fichas pendientes, cuentas e históricos. No asignar cargos automáticamente ni generar accesos. Separar el nombramiento y la habilitación de usuarios de la homologación.

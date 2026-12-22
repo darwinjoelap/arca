@@ -6,7 +6,8 @@ Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un result
 
 - [x] Restauración aislada del respaldo de 7A, comparación por etapas y revisión de las dos migraciones de 7B.
 - [x] Revisión de privilegios, privacidad, concurrencia y saldos. Simulación de homologación ficticia y reversión. 416 pruebas aprobadas.
-- [ ] Resolver decisiones contables y correspondencias privadas, revisar Pillow y verificar barreras externas antes de publicar.
+- [x] Definir el alcance territorial de Venezuela y la inmutabilidad de ejercicios cerrados en A-85 y A-86.
+- [ ] Aprobar el tratamiento compensatorio, implementar la protección del cierre y validar sus regresiones. Revisar fichas en privado sin generar accesos. El titular y su residencia pueden registrarse después del despliegue. Revisar Pillow y verificar barreras externas antes de publicar.
 - [ ] Completar [la lista de comprobación de 7C](DIA_7C.md) y el ensayo de recuperación del corte. No iniciar producción sin aprobación.
 
 ## Día 1 — Estabilización y pruebas

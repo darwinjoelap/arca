@@ -1,12 +1,26 @@
 # Estado del proyecto
 
+## Día 7D · Punto de continuación
+
+Retomar en `feature/arcadeo-launch` desde el commit local «ARCA · Día 7D · Decisiones sobre cargos, homologación y cierres», hijo de `7598e50`. Solo documentación. La referencia sigue siendo de 416 pruebas del día 7C.
+
+Vigentes [A-85 a A-89](DECISIONES.md). La región inicial es Venezuela. Plataforma podrá registrar al titular después del despliegue y la residencia se verificará por separado. La identidad del titular no bloquea el despliegue. Quedan pendientes la aprobación de la [propuesta contable](AJUSTES_CIERRE.md), la implementación de la protección de cierres, la revisión privada de fichas y los demás controles de salida de 7C.
+
+Comprobación puntual de formularios, servicios y modelos. El alta actual exige director y usuario. Subdirección y Secretaría son opcionales y el director puede nombrarlas posteriormente. La base limita la dirección a una por casa. No se requiere crear miembros ficticios. Si se quisiera admitir altas sin director, el flujo actual sería incompatible. No se cambió el código.
+
+La edición de una ficha sin usuario rechaza un tipo regional que requiera acceso. En Arenales conservar esa ficha pendiente con su configuración personal e historial. No generar credenciales ni asignar cargos automáticamente. El nombramiento y la habilitación de acceso son trámites independientes.
+
+## Antecedentes del día 7C
+
+Aprobadas [A-85 y A-86](DECISIONES.md). La región inicial será Venezuela, exclusivamente territorio venezolano. Los ejercicios cerrados son inmutables. Antes de implementar, revisar la [propuesta contable](AJUSTES_CIERRE.md). La protección completa sigue pendiente y bloquea el lanzamiento. Confirmar las fichas individuales en la hoja privada fuera de Git sin inferir la identidad del titular. Sin homologación ejecutada. Pillow 13.0.0 sigue fijada y pendiente de revisión antes del lanzamiento. La referencia de 416 pruebas corresponde a 7C.
+
 ## Día 7C · Auditoría y punto de continuación
 
 Retomar en `feature/arcadeo-launch`, desde el commit local **ARCA · Día 7C · Integridad financiera, privacidad y validación del candidato**, hijo de `b87f352a11ddac0ea65d1c3b5937b4822108d65a`. Recuperar el SHA exacto con `git log -1 --format=%H --fixed-strings --grep="Día 7C · Integridad financiera" feature/arcadeo-launch`. La rama principal permanece en `bd0a102e79d3652aafd6e714725973d093c13909`.
 
 **Detenido para aprobación del propietario.** Leer [auditoría y controles de salida](DIA_7C.md). La referencia fue de 397 pruebas. Pasaron las 416 finales en PostgreSQL 18 aislado. El ensayo de la copia cifrada de 7A incluyó `organizaciones.0009` y `regiones.0006` sin diferencias contables ni permisos individuales nuevos. No se agregaron migraciones. Se validó la simulación de correspondencias únicamente con fichas ficticias. Los diagnósticos y saldos reales permanecen fuera de Git.
 
-La próxima decisión es el tratamiento de operaciones previas al cierre de un ejercicio y la revisión privada de fichas, región y titular. Sigue pendiente la homologación. Resolver el aviso de Pillow y completar las verificaciones externas. Cada publicación, integración, cambio de infraestructura y despliegue necesita autorización expresa. No se modificó producción.
+La revisión posterior del propietario figura al inicio del documento. Sigue pendiente la homologación. Resolver el aviso de Pillow y completar las verificaciones externas. Cada publicación, integración, cambio de infraestructura y despliegue necesita autorización expresa. No se modificó producción.
 
 ## Día 7B complementario · Privacidad y administración regional
 
