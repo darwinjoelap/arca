@@ -1,8 +1,8 @@
-# ARCA · Propuesta de ajustes por ejercicios cerrados
+# ARCA · Ajustes de ejercicios cerrados
 
-**A-86 implementada en el candidato local.** La protección del cierre y el registro de solicitudes están activos. La autorización de efectos contables sigue pendiente.
+## Día 7E.2 · Política vigente
 
-## Día 7E.1 · Funcionamiento y límites
+Rigen A-86 y A-90 a A-92. La aprobación está habilitada en el candidato local. No se han aplicado ajustes en datos reales.
 
 ARCA registra la entrega como un egreso provisional. La rendición ordinaria anula el vale de entrega y crea egresos por los gastos justificados. En un ejercicio abierto el sobrante vuelve al saldo por la diferencia entre esos importes. Una anulación quita del cálculo el movimiento original. Un arqueo con diferencia crea un movimiento por el faltante o sobrante. Los traslados y las transferencias entre casas tienen registros propios. El catálogo regional clasifica conceptos por vigencia, sin modificar el vale. Ninguno de estos mecanismos debe servir para sustituir un asiento cerrado.
 
@@ -16,7 +16,16 @@ ARCA registra la entrega como un egreso provisional. La rendición ordinaria anu
 
 Desde el detalle del vale confirmado de un ejercicio cerrado o de su anticipo se puede solicitar un ajuste de la misma casa, con fecha efectiva posterior al cierre, dentro de un ejercicio abierto y hasta hoy. Indicar importe en moneda original, motivo, referencia del comprobante y concepto de destino cuando corresponda. La referencia identifica el soporte, cuya autenticidad debe contrastar el revisor. La solicitud conserva autor, hora e identificador único. Un reintento idéntico reutiliza la solicitud. No repetir comprobante para el mismo vale y clase salvo rechazo previo.
 
-La aprobación está deshabilitada por defecto en el servidor. No se ha configurado una vía de activación en producción. Las pruebas habilitan exclusivamente en su proceso `APROBAR_AJUSTES_CIERRE`. La propuesta exige dos cuentas locales distintas, Dirección y una Subdirección o Secretaría vigentes, reautenticación de ambas, fundamento de revisión y bitácora. Al resolver se vuelven a comprobar permisos, sesión, ejercicio, cuenta e importe pendiente bajo bloqueo transaccional. La región y la plataforma no firman por la casa. Con solo Dirección, conservar la solicitud pendiente hasta que se designe a otra persona real autorizada. Cualquier excepción necesita una decisión expresa y controles propios.
+La solicitud y la aprobación son actos separados con reautenticación y limitación de intentos. La segunda acción exige confirmar expresamente y fundamentar la decisión. La bitácora, la resolución y el efecto contable se confirman juntos o se revierten juntos. `APROBAR_AJUSTES_CIERRE` permite suspender la aprobación sin desproteger el historial.
+
+| Estructura de la casa | Resolución |
+|---|---|
+| Dirección como único cargo administrativo | La misma persona puede aprobar su solicitud después de volver a identificarse y confirmar. La bitácora indica autorización individual. |
+| Existe Subdirección o Secretaría | Una persona solicita y otra aprueba. Deben intervenir Dirección y uno de esos cargos en cualquier orden. Dos auxiliares no sustituyen a Dirección. |
+| Cargo con acceso suspendido, membresía desactivada o usuario ausente | Sigue contando para la doble firma mientras conserve el cargo. Las autorizaciones de consulta personal son independientes. |
+| Estructura incompatible, administrador heredado sin clasificación o firma no verificable | Conservar la solicitud y revisar. No conceder firma individual por omisión. |
+
+Se bloquea la casa durante las altas administrativas, los cambios y la resolución. Se comprueba de nuevo al solicitante por membresía, usuario, cargo, historial de nombramientos y versión de sesión. Un cargo nombrado y retirado entre ambos pasos impide pasar a firma única. Se preserva el requisito más estricto de las solicitudes pendientes o rechazadas del mismo vale, incluso ante un reenvío con UUID o comprobante distinto. La vacante debe ser formal y anterior a la solicitud, sin trámites incompatibles. Los cambios de cargo legítimos se gestionan por las interfaces de administración existentes. Si no existe firmante válido queda pendiente. La supervisión regional conserva la lectura autorizada y no interviene en la aprobación.
 
 ### Conciliación ensayada
 
@@ -31,33 +40,17 @@ El vale de entrega sigue confirmado y el anticipo conserva el estado que tenía 
 
 El informe de ajustes y sus exportaciones PDF y Excel identifican el ajuste y su original. El libro de cuenta los distingue con AJ. El estado ordinario, el diario, el flujo mensual del ejercicio y el comparativo de presupuesto muestran notas separadas. En el análisis regional, el ejercicio y la fecha filtran el ajuste, y la partida y concepto filtran el original. Se exige acceso a movimientos y además a anticipos para consultar sus liquidaciones. Los fondos actuales incorporan el efecto aprobado una vez. Los importes ordinarios y la ejecución aprobada quedan separados. Los pendientes actuales y los saldos de hoy no sustituyen al corte histórico.
 
-### Decisiones y casos pendientes
+### Rectificaciones y casos protegidos
 
-1. Ratificar la doble intervención local o definir un segundo autorizador local específico. No hay autorización automática para un director único.
-2. Ratificar el anexo separado del presupuesto abierto o definir su incidencia por partida y período. Conservar siempre la ejecución cerrada.
-3. Ratificar los equivalentes proporcionales y la tasa del reintegro según A-47 o definir otro tratamiento para la diferencia. No automatizar asientos de cambio.
-4. La simulación admite una sola compensación de importe, anulación de asiento erróneo o reclasificación por vale ordinario. Permite varias liquidaciones parciales de una entrega hasta su importe. Excesos, nuevas rectificaciones de un ajuste, operaciones con moneda incompatible, gastos ya rendidos, arqueos y asignaciones personales vinculadas requieren revisión. No usar la compensación de un error para simular una devolución de dinero real. Los vales pendientes al cierre permanecen sin aprobar, sin efecto en caja. Queda por definir su resolución documental.
+- Una rectificación compensa íntegramente un ajuste aprobado mediante un registro nuevo de la misma casa y vale. Identificar el ajuste, replicar su importe y justificar la corrección. El servidor comprueba el vínculo, la fecha y la ausencia de una rectificación previa o en trámite. Rechazar una solicitud libera el vínculo. No reescribir ni encadenar rectificaciones. Para corregir parcialmente, compensar primero el ajuste documental erróneo y documentar después el correcto.
+- Si se rectifica una justificación, vuelve a quedar pendiente el importe correspondiente desde esa fecha. La reclasificación y su rectificación no mueven caja. La rectificación de una corrección de saldo aplica el signo inverso y conserva los equivalentes. Una devolución de dinero realmente cobrada no se deshace con un asiento documental. Requiere definir el pago efectivo, su autorización y la diferencia de cambio.
+- No rendir más que el importe entregado o el saldo que queda pendiente. En el ejercicio abierto se rechaza el exceso antes de anular el provisional. En el cerrado se comprueba al solicitar y al aprobar. El circuito específico para gastos excedentes requiere definir soportes, autorización y desembolso. No registrar automáticamente una reposición.
+- Los movimientos personales se protegen según su fecha y casa, también al cambiar la fecha o borrar en lote. Se conserva la protección de las cuentas trasladadas y el aislamiento de sus titulares. No se habilitan ajustes personales desde el vale institucional. Las asignaciones personales, los arqueos y los gastos ya rendidos vinculados requieren revisión propia. Un vale pendiente al cierre sigue sin efecto en caja.
 
 ### Migración y reversión
 
-Aplicar juntas `core.0014`, `finanzas.0006` y `finanzas.0007` con respaldo verificado y escrituras suspendidas. Antes de publicar, ensayar con copia autorizada y comparar cierres, fechas, saldos, pendientes y equivalentes. Los disparadores protegen escrituras futuras y no reparan inconsistencias previas. La reversión ensayada corresponde a una tabla de ajustes vacía. Si ya existen solicitudes, la migración impide eliminar la tabla. Conservar eventos posteriores al corte, verificar una copia independiente y preparar corrección hacia delante con conciliación antes de reanudar. No retirar protecciones ni restaurar sobre registros nuevos.
+Aplicar `core.0014`, `finanzas.0006`, `finanzas.0007` y `finanzas.0008` con respaldo verificado y escrituras suspendidas. La última migración incorpora las dos modalidades, la constancia de solicitud, la referencia a la rectificación, restricciones y protección en PostgreSQL del historial personal. Las solicitudes antiguas sin constancia de cargo se conservan sin atribuirles una firma retrospectiva.
 
-## Propuesta contable de 7D
+Se verificó el artefacto de 7A por SHA-256 y se descifró mediante GnuPG y Pinentry local. Restauración transaccional en PostgreSQL 18.6 temporal de loopback con SCRAM. Se compararon las columnas originales de 27 tablas y las de las 42 tablas del esquema de 7D, con 43 tablas desde finanzas.0007. Se contrastaron saldos por cuenta y por membresía en ambas monedas con los servicios, presupuestos, pendientes, configuraciones, claves foráneas, índices y UUID. Sin diferencias en los registros preexistentes ni concesiones nuevas. Se retiró el clúster y se mantuvo la evidencia privada fuera de Git. El respaldo carecía de anticipos y partidas presupuestarias, por lo que esos casos se validaron con datos ficticios.
 
-## Registro común
-
-- Impedir edición, aprobación tardía, anulación, eliminación o sustitución de asientos, rendiciones y presupuestos cerrados por cualquier vía. Mantener la operación, su estado histórico, sus equivalentes y la tasa original.
-- Documentar en un ejercicio abierto de la misma casa la fecha efectiva, operación y ejercicio originales, motivo, comprobante, cuenta, moneda, importes, responsable y aprobación. Usar identificador único por solicitud, control de importes ya compensados y validación bajo bloqueo. Exigir revisión independiente de quien solicita el ajuste.
-- Separar la reclasificación sin caja del cobro o pago efectivo. Mostrar el ajuste en una sección propia del período abierto. Conservar intacta la ejecución presupuestaria cerrada. Conciliar caja, partidas, anticipos y consolidado antes de confirmar. Una rectificación posterior requiere otro vínculo trazable.
-
-## Tratamiento por operación
-
-| Caso | Propuesta |
-|---|---|
-| Rendición posterior al cierre | Mantener la entrega provisional original. Reclasificar en el ejercicio abierto la parte justificada desde anticipo hacia gastos por concepto sin un segundo egreso de caja. Aplicar las devoluciones contra el provisional cuando se cobren. Mantener lo no justificado ni reintegrado pendiente. Si se justifica un exceso, documentarlo y registrar la salida adicional solo al pagarla. Determinar el estado vigente a partir de los registros vinculados sin sobrescribir el estado al cierre. |
-| Anulación | Si el asiento fue erróneo, registrar su contrapartida por el importe no compensado como corrección de saldo, sin simular un cobro o pago. Si existió el flujo real, compensar caja solo cuando se acredite la devolución. En una transferencia entre casas aplicar el flujo inverso autorizado, con confirmación de ambas y sin duplicar ingresos o egresos regionales. |
-| Corrección | Para concepto equivocado, reclasificar el mismo importe entre conceptos sin afectar caja. Para un importe erróneo, registrar únicamente la diferencia firmada y conciliada con el comprobante. Para un registro pendiente de aprobación al cierre, resolver documentalmente en el abierto sin aprobar ni revertir un asiento que nunca afectó caja. |
-
-**Ejemplo en USD.** Se entregaron 100 en el ejercicio cerrado. En el abierto se justifican 80 y se reciben 20. Reclasificar 80 del provisional al gasto definitivo, con efecto neto cero en caja. Registrar el reintegro de 20 contra el provisional, separado del ingreso ordinario. Variación de caja del abierto de +20 y salida neta acumulada de 80. Si aún no se reciben los 20, siguen pendientes y la variación de caja es cero.
-
-**Decisiones por aprobar.** Definir quién revisa y autoriza, cómo se presentan las correcciones en el presupuesto abierto y la política de diferencias cambiarias. Se propone conservar los equivalentes originales proporcionales en compensaciones documentales, aplicar a flujos nuevos la tasa de su fecha según A-47 y exponer por separado la diferencia. Bloquear los casos sin conciliación o con monedas incompatibles hasta definir el tratamiento. No recalcular históricos.
+Repetir la conciliación con un respaldo del corte antes de publicar. Ante un incidente, suspender aprobaciones y escrituras, conservar el registro de eventos posteriores y reconstruir en una copia aislada. La reversión de 0008 se bloquea si pierde constancias o vínculos y la de 0007 si hay solicitudes. Preferir una corrección hacia delante. Nunca restaurar sobre operaciones posteriores sin reconciliar.

@@ -147,7 +147,7 @@ class Flujo(DatosCierre):
 
     def resolver(self, a, cliente=None, accion="aprobar"):
         return (cliente or self.revision).post(self.url(a.original), {
-            "accion": accion, "observacion": "Comprobado", "solicitud": a.pk, "clave_actual": CLAVE})
+            "accion": accion, "confirmar": "on", "observacion": "Comprobado", "solicitud": a.pk, "clave_actual": CLAVE})
 
     def aprobar(self, a):
         r = self.resolver(a)
@@ -157,7 +157,7 @@ class Flujo(DatosCierre):
         return a
 
 
-@override_settings(APROBAR_AJUSTES_CIERRE=True, ALLOWED_HOSTS=["testserver", ".arcadeo.app"])
+@override_settings(ALLOWED_HOSTS=["testserver", ".arcadeo.app"])
 class AjustesTests(Flujo, TestCase):
     def test_parciales_y_reintegro_real_con_cambio(self):
         cuenta = self.usd
@@ -237,7 +237,7 @@ class AjustesTests(Flujo, TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             AjusteCierre.objects.filter(pk=gasto.pk).update(fecha=self.ayer)
 
-    def test_director_unico_sin_segundo_autorizador(self):
+    def test_suspender_secretario_no_vacia_su_cargo(self):
         self.segundo.activa = False
         self.segundo.save(update_fields=["activa"])
         solicitud = self.solicitar("reintegrar", 20)
@@ -320,14 +320,242 @@ class AjustesTests(Flujo, TestCase):
                     self.assertTrue(resp.content.startswith(b"%PDF"))
                 else:
                     filas = list(load_workbook(BytesIO(resp.content)).active.values)
-                    self.assertTrue(any(20 in fila and "Reintegro recibido" in fila for fila in filas))
+                    self.assertTrue(any(20 in fila and "Reintegro recibido" in fila and "Doble autorización" in fila
+                                        for fila in filas))
 
 
-@override_settings(APROBAR_AJUSTES_CIERRE=True)
+class FirmasTests(Flujo, TestCase):
+    def cambiar_cargo(self, miembro, codigo):
+        miembro.tipo = TipoMiembro.objects.get(organizacion=self.org, compartido__codigo=codigo)
+        miembro.es_administrador = miembro.tipo.compartido.administrativo
+        miembro.save()
+
+    def solo(self):
+        self.cambiar_cargo(self.segundo, "residente")
+
+    def test_director_unico_confirmacion_reautenticacion_y_bitacora(self):
+        self.solo()
+        a = self.solicitar("reintegrar", 20)
+        self.assertContains(self.client.get(self.url(self.entrega)), "Dirección única")
+        datos = dict(accion="aprobar", observacion="Verificado", solicitud=a.pk, clave_actual=CLAVE)
+        for cambio in [{}, {"confirmar": "no"}, {"confirmar": "on", "clave_actual": "incorrecta"}, {"confirmar": "on", "observacion": ""}]:
+            self.assertEqual(self.client.post(self.url(self.entrega), {**datos, **cambio}).status_code, 200)
+            self.assertFalse(ajustes.aprobados().exists())
+        self.assertEqual(self.resolver(a, self.client).status_code, 302)
+        a.refresh_from_db()
+        self.assertEqual((a.modo, a.revisor_id), ("individual", a.solicitante_id))
+        self.assertEqual(self.resolver(a, self.client).status_code, 200)
+        self.assertEqual(services.saldo_cuenta(self.usd), 170)
+        eventos = RegistroAuditoria.objects.filter(modelo="AjusteCierre", objeto_id=a.pk)
+        self.assertEqual(eventos.count(), 2)
+        self.assertTrue(eventos.filter(descripcion__contains="Dirección única").exists())
+
+    def test_sin_bitacora_no_hay_aprobacion(self):
+        from unittest.mock import patch
+
+        self.solo()
+        a = self.solicitar("reintegrar", 20)
+        with patch("finanzas.ajustes._registrar", side_effect=IntegrityError):
+            self.assertEqual(self.resolver(a, self.client).status_code, 200)
+        self.assertFalse(ajustes.aprobados().exists())
+        self.assertEqual(services.saldo_cuenta(self.usd), 150)
+
+    def test_cambio_de_estructura_posterior_y_reenvio(self):
+        self.solo()
+        a = self.solicitar("reintegrar", 20)
+        self.cambiar_cargo(self.segundo, "subdirector")
+        self.assertEqual(self.resolver(a, self.client).status_code, 403)
+        self.solo()
+        self.assertEqual(self.resolver(a, self.client).status_code, 403)
+        b = self.solicitar("reintegrar", 20)
+        self.assertEqual(self.resolver(b, self.client).status_code, 403)
+        self.assertFalse(ajustes.aprobados().exists())
+
+    def test_retirar_cargo_no_reduce_las_firmas(self):
+        a = self.solicitar("reintegrar", 20)
+        self.solo()
+        self.assertEqual(self.resolver(a, self.client).status_code, 403)
+        self.assertNotIn(self.resolver(a).status_code, [200, 302])
+        self.assertFalse(ajustes.aprobados().exists())
+
+    def test_cuenta_suspendida_y_permiso_personal_revocado_no_son_vacante(self):
+        self.aux.is_active = False
+        self.aux.save(update_fields=["is_active"])
+        self.segundo.consulta_personal_ajena = False
+        self.segundo.save()
+        a = self.solicitar("justificar", 25, concepto=self.c_egreso.pk)
+        self.assertFalse(a.firma["individual"])
+        self.assertEqual(self.resolver(a, self.client).status_code, 403)
+        self.assertFalse(ajustes.aprobados().exists())
+
+    def test_dos_auxiliares_no_sustituyen_direccion_y_firma_revocada(self):
+        sub = Usuario.objects.create_user("otra", password=CLAVE, organizacion_cuenta=self.org)
+        Membresia.objects.create(organizacion=self.org, user=sub, es_administrador=True,
+            tipo=TipoMiembro.objects.get(organizacion=self.org, compartido__codigo="subdirector"))
+        tercero = Client()
+        tercero.force_login(sub)
+        datos = self.datos("reintegrar", 20)
+        self.assertEqual(self.revision.post(self.url(self.entrega), datos).status_code, 302)
+        a = AjusteCierre.objects.get()
+        self.assertEqual(self.resolver(a, tercero).status_code, 403)
+        self.assertEqual(self.resolver(a).status_code, 403)
+        self.aux.version_sesion += 1
+        self.aux.save(update_fields=["version_sesion"])
+        self.assertEqual(self.resolver(a, self.client).status_code, 403)
+        self.assertFalse(ajustes.aprobados().exists())
+        b = self.solicitar("reintegrar", 20)
+        self.assertEqual(self.resolver(b, tercero).status_code, 302)
+        b.refresh_from_db()
+        self.assertEqual((b.modo, b.revisor), ("doble", sub))
+        self.assertTrue(RegistroAuditoria.objects.filter(modelo="AjusteCierre", objeto_id=b.pk,
+            usuario=sub, descripcion__contains="Doble autorización").exists())
+
+    def test_director_puede_revisar_firma_vigente_de_secretaria(self):
+        self.assertEqual(self.revision.post(self.url(self.entrega), self.datos("reintegrar", 20)).status_code, 302)
+        a = AjusteCierre.objects.get()
+        self.assertEqual(self.resolver(a, self.client).status_code, 302)
+        a.refresh_from_db()
+        self.assertEqual((a.modo, a.solicitante, a.revisor), ("doble", self.aux, self.director.user))
+
+    def test_rectificar_justificacion_y_completar_sin_exceso(self):
+        a = self.aprobar(self.solicitar("justificar", 80, concepto=self.c_egreso.pk))
+        self.aprobar(self.solicitar("justificar", 10, concepto=self.c_egreso.pk))
+        r = self.aprobar(self.solicitar("rectificar", 80, rectifica=a.pk))
+        self.assertEqual((r.rectifica, r.neto, r.monto_ves), (a, 0, 6400))
+        self.assertEqual(ajustes.pendientes(organizacion=self.org).get().pendiente_actual, 90)
+        for clase, monto, kw in [("justificar", 91, {"concepto": self.c_egreso.pk}),
+                                 ("rectificar", 80, {"rectifica": a.pk}),
+                                 ("rectificar", 80, {"rectifica": r.pk})]:
+            self.assertEqual(self.client.post(self.url(self.entrega), self.datos(clase, monto, **kw)).status_code, 200)
+        self.assertEqual(AjusteCierre.objects.count(), 3)
+        self.aprobar(self.solicitar("justificar", 90, concepto=self.c_egreso.pk))
+        self.assertFalse(ajustes.pendientes().exists())
+        self.assertEqual(services.saldo_cuenta(self.usd), 150)
+
+    def test_rectificar_diferencia_y_no_inventar_devolucion(self):
+        a = self.aprobar(self.solicitar("reducir", 8, self.ingreso))
+        pago = self.aprobar(self.solicitar("reintegrar", 20))
+        for original, vinculo, monto in [(self.entrega, pago, 20), (self.entrega, a, 8), (self.ingreso, a, 2)]:
+            datos = self.datos("rectificar", monto, rectifica=vinculo.pk)
+            self.assertEqual(self.client.post(self.url(original), datos).status_code, 200)
+        self.assertEqual(AjusteCierre.objects.count(), 2)
+        r = self.aprobar(self.solicitar("rectificar", 8, self.ingreso, rectifica=a.pk))
+        self.assertEqual((r.neto, r.monto_usd, r.monto_ves), (8, 8, 640))
+        self.assertEqual(services.saldo_cuenta(self.usd), 170)
+        self.assertEqual(services.saldo_cuenta(self.usd, self.ayer), 150)
+        self.assertEqual(ajustes.aprobados().get(pk=a.pk).neto, -8)
+
+    def test_presupuesto_separa_cobros_y_correcciones_aunque_el_neto_sea_cero(self):
+        plan = Presupuesto.objects.create(organizacion=self.org, ejercicio=self.ejercicio, caja=self.caja,
+                                          estado="aprobado")
+        mes = self.hoy.replace(day=1)
+        antes = informes.presupuesto_vs_real(plan, mes)
+        self.aprobar(self.solicitar("reintegrar", 20))
+        self.aprobar(self.solicitar("reducir", 20, self.ingreso))
+        comparativo = informes.presupuesto_vs_real(plan, mes)
+        self.assertEqual(antes.filas, comparativo.filas)
+        self.assertIn("reintegros 20.0000", " ".join(comparativo.notas))
+        self.assertIn("efecto neto +0.0000", " ".join(comparativo.notas))
+        self.assertEqual(services.saldo_cuenta(self.usd), 150)
+
+    def test_cambio_de_cargo_invalida_la_firma_aunque_vuelva_al_cargo(self):
+        datos = self.datos("reintegrar", 20)
+        self.assertEqual(self.revision.post(self.url(self.entrega), datos).status_code, 302)
+        a = AjusteCierre.objects.get()
+        self.cambiar_cargo(self.segundo, "subdirector")
+        self.cambiar_cargo(self.segundo, "secretario")
+        self.assertEqual(self.resolver(a, self.client).status_code, 403)
+        self.assertFalse(ajustes.aprobados().exists())
+
+    def test_no_forzar_firma_ni_vinculo_por_update(self):
+        a = self.solicitar("reintegrar", 20)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            AjusteCierre.objects.filter(pk=a.pk).update(firma={"individual": True})
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            from django.utils import timezone
+            AjusteCierre.objects.filter(pk=a.pk).update(modo="individual", estado="aprobado", observacion="Prueba",
+                revisor=self.director.user, revisado=timezone.now())
+        self.assertFalse(ajustes.aprobados().exists())
+
+
+class ReintegroVesTests(Flujo, TestCase):
+    def cerrar(self):
+        self.mov("ingreso", monto="1200", cuenta=self.ves, fecha=self.ayer)
+        self.entrega_ves = services.entregar_anticipo(
+            organizacion=self.org, cuenta=self.ves, monto=D("800"), fecha=self.ayer, motivo="Gasto",
+            miembro=None, tercero="Prueba", membresia=self.director).entrega
+        super().cerrar()
+
+    def test_tasa_efectiva_y_diferencia_en_usd_separada(self):
+        original = self.entrega_ves
+        self.assertEqual(services.saldo_cuenta(self.ves, self.ayer), 0)
+        a = self.aprobar(self.solicitar("reintegrar", 160, original))
+        self.assertEqual((a.monto_ves, a.monto_usd, a.diferencia_cambio), (160, D("1.6"), D("-0.4")))
+        b = self.aprobar(self.solicitar("justificar", 640, original, concepto=self.c_egreso.pk))
+        self.assertEqual((b.neto, b.monto_usd, b.tasa_aplicada), (0, 8, 80))
+        self.assertEqual(services.saldo_cuenta(self.ves), 160)
+        self.assertEqual(services.saldo_cuenta(self.ves, self.ayer), 0)
+        self.assertEqual(original.monto_usd, a.monto_usd - a.diferencia_cambio + b.monto_usd)
+        self.assertFalse(ajustes.pendientes(cuenta=self.ves).exists())
+
+
+class CuentaPersonalCerradaTests(DatosCierre, TestCase):
+    def test_proteger_ambas_fechas_y_separar_los_libros(self):
+        from personal.models import MovimientoPersonal
+        from personal.services import registrar_personal, saldo
+
+        def gasto(fecha):
+            return registrar_personal(MovimientoPersonal(organizacion=self.org, membresia=self.residente,
+                tipo="egreso", fecha=fecha, monto=D("10"), moneda="USD", descripcion="Compra"))
+
+        m = gasto(self.ayer)
+        self.cerrar()
+        antes = saldo(self.residente)
+        with self.assertRaises(ValidationError):
+            gasto(self.ayer)
+        with self.assertRaises(ValidationError):
+            m.delete()
+        m.fecha = self.hoy
+        with self.assertRaises(ValidationError):
+            m.save()
+        for accion in [lambda: MovimientoPersonal.objects.filter(pk=m.pk).update(fecha=self.hoy),
+                       lambda: MovimientoPersonal.objects.filter(pk=m.pk).delete()]:
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                accion()
+        self.assertEqual(saldo(self.residente), antes)
+        nuevo = gasto(self.hoy)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            MovimientoPersonal.objects.filter(pk=nuevo.pk).update(fecha=self.ayer)
+        self.assertEqual(services.saldo_cuenta(self.usd), 150)
+        self.assertFalse(AjusteCierre.objects.exists())
+
+
 class ConcurrenciaCierreTests(Flujo, TransactionTestCase):
     def setUp(self):
         self.setUpTestData()
         super().setUp()
+
+    def test_doble_envio_de_confirmacion_individual(self):
+        self.segundo.tipo = TipoMiembro.objects.get(organizacion=self.org, compartido__codigo="residente")
+        self.segundo.es_administrador = False
+        self.segundo.save()
+        a = self.solicitar("reintegrar", 20)
+        inicio = Barrier(2, timeout=12)
+
+        def confirmar(_):
+            try:
+                c = Client()
+                c.force_login(self.director.user)
+                inicio.wait()
+                return self.resolver(a, c).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertCountEqual(pool.map(confirmar, range(2)), [302, 200])
+        self.assertEqual(ajustes.aprobados().count(), 1)
+        self.assertEqual(services.saldo_cuenta(self.usd), 170)
+        self.assertEqual(RegistroAuditoria.objects.filter(modelo="AjusteCierre").count(), 2)
 
     def test_dos_solicitudes_no_liquidan_dos_veces(self):
         filas = [self.solicitar("reintegrar", 100) for _ in range(2)]

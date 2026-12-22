@@ -375,6 +375,9 @@ def rendir_anticipo(anticipo, *, fecha, lineas, membresia):
         raise ValidationError({"fecha": "La rendición no puede ser anterior a la entrega."})
     if ejercicio_para(anticipo.organizacion, fecha, bloquear=True) is None:
         raise ValidationError({"fecha": "La rendición necesita un ejercicio abierto."})
+    lineas = list(lineas)
+    if sum((monto for _, _, monto in lineas), CERO) > anticipo.monto:
+        raise ValidationError("El exceso sobre el anticipo requiere justificación y autorización específica.")
     anticipo.entrega.transicionar(
         Movimiento.Estado.ANULADO, membresia.user, motivo=f"Anticipo rendido el {fecha:%d/%m/%Y}: reemplazado por los gastos reales.")
     total = CERO

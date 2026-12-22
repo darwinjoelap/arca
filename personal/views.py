@@ -199,8 +199,14 @@ def movimiento_form(request, tipo=None, pk=None):
 @require_POST
 def movimiento_eliminar(request, pk):
     m = _con_cuenta(request)
-    get_object_or_404(MovimientoPersonal, pk=pk, membresia=m, origen__isnull=True, apertura_traslado__isnull=True, cierre_traslado__isnull=True).delete()
-    messages.success(request, "Movimiento eliminado de tu cuenta personal.")
+    movimiento = get_object_or_404(MovimientoPersonal, pk=pk, membresia=m, origen__isnull=True,
+                                   apertura_traslado__isnull=True, cierre_traslado__isnull=True)
+    try:
+        movimiento.delete()
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, "Movimiento eliminado de tu cuenta personal.")
     return redirect("personal:cuenta")
 
 

@@ -23,7 +23,13 @@ class Validacion(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "class": "form-control"}))
 
 
+class Referencia(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f"#{obj.pk} · {obj.get_clase_display()} · {obj.fecha} · {obj.monto}"
+
+
 class Solicitud(Validacion):
+    rectifica = Referencia(queryset=AjusteCierre.objects.none(), required=False, label="Ajuste a rectificar")
     uuid_cliente = forms.UUIDField(initial=uuid4, widget=forms.HiddenInput)
     fecha = forms.DateField(initial=timezone.localdate,
         widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
@@ -37,17 +43,20 @@ class Solicitud(Validacion):
     def __init__(self, movimiento, *args):
         super().__init__(*args)
         anticipo = hasattr(movimiento, "anticipo_entregado")
+        self.fields["rectifica"].queryset = ajustes.rectificables(movimiento)
         self.fields["clase"].choices = [
-            (v, n) for v, n in ajustes.Clase.choices if (v in ajustes.RENDICION) == anticipo]
+            (v, n) for v, n in ajustes.Clase.choices
+            if v == ajustes.Clase.RECTIFICAR or (v in ajustes.RENDICION) == anticipo]
         self.fields["concepto"].queryset = Concepto.objects.filter(
             organizacion=movimiento.organizacion, activo=True, tipo=movimiento.tipo,
         ).filter(Q(caja=None) | Q(caja=movimiento.caja)).exclude(pk=movimiento.concepto_id)
-        self.order_fields(["fecha", "clase", "monto", "concepto", "comprobante", "motivo", "clave_actual"])
+        self.order_fields(["fecha", "clase", "rectifica", "monto", "concepto", "comprobante", "motivo", "clave_actual"])
         for campo in self.fields.values():
             campo.widget.attrs["class"] = "form-select" if isinstance(campo.widget, forms.Select) else "form-control"
 
 
 class Revision(Validacion):
+    confirmar = forms.BooleanField(required=False, label="Confirmo la aprobación y el efecto contable de este ajuste.")
     observacion = forms.CharField(max_length=250, label="Fundamento de la decisión",
                                  widget=forms.TextInput(attrs={"class": "form-control"}))
 
@@ -85,6 +94,7 @@ def ajustes_cierre(request, pk):
                 except ValueError:
                     raise PermissionDenied
                 objeto = get_object_or_404(historial, pk=ident)
+                campos["confirmar"] = datos.getlist("confirmar") == ["on"]
                 ajustes.resolver(request, objeto.pk, clave=clave, aprobar=accion == "aprobar", **campos)
         except (ValidationError, IntegrityError) as error:
             messages.error(request, " ".join(error.messages) if isinstance(error, ValidationError)
@@ -92,7 +102,12 @@ def ajustes_cierre(request, pk):
         else:
             messages.success(request, "Solicitud registrada." if solicitar else "Revisión registrada.")
             return redirect("finanzas:ajustes_cierre", pk=pk)
+    ajustes.preparar_revision(historial, request.membresia, original)
+    for a in historial:
+        if a.revisable:
+            enviado = datos if not solicitar and datos is not None and datos.get("solicitud") == str(a.pk) else None
+            a.form_revision = Revision(enviado, auto_id=f"revision_{a.pk}_%s")
     return render(request, "finanzas/ajustes_cierre.html", {
-        "original": original, "historial": historial, "form": form, "revision": revision,
-        "habilitada": getattr(settings, "APROBAR_AJUSTES_CIERRE", False),
+        "original": original, "historial": historial, "form": form,
+        "habilitada": settings.APROBAR_AJUSTES_CIERRE,
     })

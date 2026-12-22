@@ -172,10 +172,7 @@ total llega al mínimo o baja de él. El responsable es por artículo, no por ub
 lo contado; si después cambia el libro, el arqueo no cambia. La diferencia no se lleva sola al libro: se ofrece
 un botón que la registra como ingreso (sobrante) o egreso (faltante), una sola vez.
 
-**A-43 — El anticipo sale al entregar y se reemplaza al rendir.** La entrega es un egreso provisional sin
-concepto («anticipo por rendir»). Al rendir, ese egreso se anula y quedan los gastos reales, cada uno con su
-concepto, con la fecha de la rendición; lo que sobró vuelve a la cuenta porque los gastos suman menos. Si gastó
-de más, la diferencia sale de la cuenta. El egreso provisional no se anula desde el libro, solo desde el anticipo.
+**A-43 — Anticipo en ejercicio abierto.** La entrega es un egreso provisional sin concepto. En la rendición ordinaria del ejercicio abierto se sustituye por los gastos justificados y se devuelve el sobrante. Solo se anula desde el anticipo. A-86 y A-91 sustituyen esta mecánica si la entrega pertenece a un cierre. A-92 impide pagar automáticamente cualquier exceso.
 
 **A-44 — La tasa del BCV se guarda con su «Fecha Valor», no con la fecha de la consulta.** El BCV publica en la
 tarde la tasa del siguiente día hábil. Guardarla con su fecha hace que los movimientos de hoy sigan con la de
@@ -373,10 +370,18 @@ Solo el titular puede administrar cargos y accesos delegados en su región. Los 
 
 **A-85 — Región inicial.** Sustituye el alcance territorial inicial de A-59. La primera región se denomina Venezuela y comprende exclusivamente el territorio venezolano. Conservar la arquitectura multirregional y la independencia entre región, dominio y reglas monetarias. No incorporar restricciones geográficas fijas ni asignar casas automáticamente. La región y su titularidad requieren alta o verificación autorizada.
 
-**A-86 — Inmutabilidad del ejercicio cerrado.** Los ejercicios económicos cerrados deben permanecer inalterables. Ninguna corrección, anulación o rendición posterior puede reescribir sus registros, estados, saldos, tasas ni presupuestos. Las compensaciones deben documentarse en un ejercicio abierto y vincularse al original. En 7E.1 se implementaron la protección y la tramitación de solicitudes. La [propuesta de tratamiento](AJUSTES_CIERRE.md) se probó con datos ficticios. La aprobación sigue deshabilitada hasta resolver la autorización independiente, la incidencia presupuestaria y el tratamiento cambiario. Un rechazo documentado no modifica el resultado histórico.
+**A-86 — Inmutabilidad del ejercicio cerrado.** Los ejercicios económicos cerrados deben permanecer inalterables. Ninguna corrección, anulación o rendición posterior puede reescribir sus registros, estados, saldos, tasas ni presupuestos. Las compensaciones deben documentarse en un ejercicio abierto y vincularse al original. En 7E.2 rigen la [política de ajustes](AJUSTES_CIERRE.md) y las decisiones A-90 a A-92. Un rechazo documentado no modifica el resultado histórico.
 
 **A-87 — Cargos locales vacantes.** No es obligatorio ocupar simultáneamente Dirección, Subdirección y Secretaría. Las vacantes se cubren posteriormente por las interfaces autorizadas, sin personas ficticias. Se conserva la unicidad de la dirección y la protección contra dejar una casa involuntariamente sin responsable. El alta actual exige director. La decisión de no exigir la terna completa no cambia ese requisito por sí sola.
 
 **A-88 — Nombramiento del titular.** La región inicial es Venezuela según A-85. El superadministrador registra directamente al titular desde `admin.arcadeo.app`, con la denominación visible configurable «Vicario Regional». Su identidad no es requisito de despliegue. La región puede quedar temporalmente sin titular operativo según A-84. Verificar y vincular su residencia por separado cuando se identifique la membresía, sin inferir identidad ni conceder cargos locales.
 
 **A-89 — Homologación de Arenales.** Conservar cargos y accesos existentes. No asignar cargos automáticamente ni generar accesos a miembros existentes durante la homologación. Cualquier nombramiento o habilitación posterior requiere su propio acto autorizado. Conservar las fichas pendientes de clasificación con su tipo heredado, identificadores, cuentas personales, saldos, movimientos y relaciones históricas. Si el perfil propuesto requiere un acceso inexistente, mantener la ficha pendiente. La simulación de 7C con altas ficticias no autoriza reproducir esas altas en datos reales.
+
+## Día 7E.2 · Autorización y conciliación
+
+**A-90 — Autorización local de ajustes de cierre.** Cuando el director es el único cargo administrativo puede solicitar y aprobar en dos actuaciones reautenticadas. Si existe Subdirección o Secretaría, deben intervenir Dirección y una persona distinta en uno de esos cargos. Verificar al aprobar la estructura, el mandato y la vigencia de ambas identidades. La ausencia, una suspensión o la pérdida de permisos particulares no crean vacantes. Un cambio de cargo o reenvío no puede rebajar la autorización exigida en un trámite. Exigir confirmación expresa, motivo, comprobante, vínculo, control concurrente y bitácora transaccional. La región conserva su supervisión sin facultad de firma.
+
+**A-91 — Ejecución y moneda.** Conservar la entrega al cierre. Las justificaciones y reclasificaciones no mueven caja. Contabilizar un reintegro comprobado una sola vez en el ejercicio abierto, separado de ingresos ordinarios. Exponer los ajustes aparte del presupuesto ordinario y conciliar los efectos de saldo. Conservar los equivalentes históricos proporcionales. Aplicar la tasa de A-47 de la fecha efectiva al dinero recibido. Separar la diferencia cambiaria sin revalorizar históricos.
+
+**A-92 — Casos especiales.** El exceso requiere justificación y autorización específica, también en el abierto. Rectificar con otro ajuste vinculado sin borrar el aprobado. Conservar el historial de las cuentas personales y sus permisos propios. Mantener protegidos los casos que necesiten reglas adicionales, incluyendo la devolución de un reintegro efectivo y la instrumentación del desembolso por exceso.

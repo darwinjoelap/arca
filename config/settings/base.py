@@ -189,3 +189,5 @@ MFA_KEYS = env.list("ARCA_MFA_KEYS", default=[])
 MFA_OBLIGATORIO = env.bool("ARCA_MFA_OBLIGATORIO", default=False)
 PROXIES_CONFIABLES = env.list("ARCA_PROXIES_CONFIABLES", default=[])
 ENSAYO_BAJA = False
+# A-90. Pausa local de emergencia sin desactivar la conservación de cierres.
+APROBAR_AJUSTES_CIERRE = True

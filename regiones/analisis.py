@@ -158,7 +158,8 @@ def ejecutar(ctx, grupos, avisos):
                                valor*100/meta if comparable and meta else None], TOTAL))
     rep.notas = ["Plan mensual completo por mes incluido, solo presupuestos aprobados en la moneda elegida.",
                  "Real incluye toda caja, incluso sin plan comparable. Vacío indica falta de referencia.",
-                 "Los cambios dentro del mes se separan sin repartir el plan. El real sigue la fecha de cada movimiento."]
+                 "Los cambios dentro del mes se separan sin repartir el plan. El real sigue la fecha de cada movimiento.",
+                 "Los ajustes de ejercicios anteriores se presentan por separado, fuera de la ejecución ordinaria."]
     return rep
 
 
@@ -320,7 +321,7 @@ def construir(ctx):
         from reportes.ajustes import detalle as detalle_ajustes
         registros = ajustes.aprobados().filter(organizacion_id__in=ids, fecha__range=(inicio, fin))
         if "anticipos_cuotas" not in caps:
-            registros = registros.exclude(clase__in=ajustes.RENDICION)
+            registros = registros.exclude(original__anticipo_entregado__isnull=False)
         if ctx["ejercicios"] is not None:
             registros = registros.filter(ejercicio__in=ctx["ejercicios"])
         if ctx["concepto"] or ctx["partida"] is not None:

@@ -661,6 +661,11 @@ class AjusteCierre(ModeloDeOrganizacion):
         ANULAR = "anular", "Compensación de asiento erróneo"
         REDUCIR = "reducir", "Corrección a la baja"
         AUMENTAR = "aumentar", "Corrección al alza"
+        RECTIFICAR = "rectificar", "Rectificación de ajuste"
+
+    class Modo(models.TextChoices):
+        INDIVIDUAL = "individual", "Dirección única"
+        DOBLE = "doble", "Doble autorización"
 
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "Pendiente"
@@ -676,6 +681,9 @@ class AjusteCierre(ModeloDeOrganizacion):
     monto = models.DecimalField(max_digits=18, decimal_places=4)
     motivo = models.CharField(max_length=250)
     comprobante = models.CharField(max_length=100)
+    rectifica = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="rectificaciones")
+    firma = models.JSONField(default=dict, editable=False)
+    modo = models.CharField(max_length=10, choices=Modo.choices, blank=True, editable=False)
     solicitante = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     solicitado = models.DateTimeField(auto_now_add=True)
     estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDIENTE)
@@ -695,10 +703,19 @@ class AjusteCierre(ModeloDeOrganizacion):
             models.CheckConstraint(condition=Q(monto__gt=0) & ~Q(motivo="") & ~Q(comprobante=""),
                                    name="ajuste_documentado"),
             models.CheckConstraint(condition=(
-                Q(estado="pendiente", revisor=None, revisado=None, neto=0) |
-                (Q(estado__in=["aprobado", "rechazado"], revisor__isnull=False, revisado__isnull=False)
-                 & ~Q(revisor=models.F("solicitante")))
-            ), name="ajuste_revision_independiente"),
+                Q(estado="pendiente", revisor=None, revisado=None, neto=0, modo="") |
+                (Q(revisor__isnull=False, revisado__isnull=False) & (
+                    Q(estado="aprobado", modo="individual", revisor=models.F("solicitante")) |
+                    (~Q(revisor=models.F("solicitante")) & (
+                        Q(estado="rechazado", modo="", neto=0) |
+                        Q(estado="aprobado", modo="doble") |
+                        Q(estado="aprobado", modo="", firma={})))
+                ))
+            ), name="ajuste_firmas"),
+            models.CheckConstraint(condition=Q(clase="rectificar", rectifica__isnull=False) |
+                                   (~Q(clase="rectificar") & Q(rectifica__isnull=True)), name="ajuste_vinculo"),
+            models.UniqueConstraint(fields=["rectifica"], condition=~Q(estado="rechazado"),
+                                    name="ajuste_una_rectificacion"),
             models.UniqueConstraint(fields=["original", "clase", "comprobante"],
                                     condition=~Q(estado="rechazado"), name="ajuste_comprobante_unico"),
         ]

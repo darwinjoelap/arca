@@ -2,7 +2,7 @@
 
 ## Arquitectura y decisiones
 
-Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-89 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
+Leer docs/ESTADO.md, docs/DECISIONES.md y docs/PLAN_LANZAMIENTO.md antes de cambiar un flujo. Las decisiones A-01 a A-92 y las heredadas vigentes son la referencia. Registrar contradicciones y pedir aprobación antes de resolverlas.
 
 Monolito Django 5.2 con Python 3.13 y PostgreSQL compartido. core resuelve identidad, permisos y bitácora. organizaciones administra membresías, ejercicios y plataforma. finanzas concentra el libro y los traslados. presupuestos, reportes, inventario y personal mantienen sus propias reglas. cambio administra tasas y sync recibe movimientos con o sin conexión. Mantener las reglas en servicios compartidos por las distintas vías de entrada.
 
@@ -63,11 +63,13 @@ Aplicar A-80 y A-81 al corregir residencias o cambiar la paginación. Verificar 
 
 Reutilizar TipoRegional y AccesoRegional. Consultar regiones/services.py en cada petición. El permiso delegar es exclusivo del titular. Los permisos individuales nulos heredan el cargo y una lista vacía retira las capacidades. Usar regiones/equipo.py para reautenticar, serializar cambios de titular, invalidar sesiones y registrar el historial. Conservar Factor y las residencias al sustituir un acceso. Probar orígenes, dos regiones, concurrencia, formularios obsoletos y cada formato. Nunca inferir privilegios a partir de un nombre. Revisar docs/CIERRE_7B_COMPLEMENTARIO.md antes de publicar.
 
-## Día 7E.1 · Ejercicios cerrados
+## Día 7E.2 · Ejercicios cerrados y firmas
 
 - Aplicar A-86 también en altas, bajas, acciones masivas, API, sincronización y correcciones de tasa. No alterar saldos de un cierre desde un período anterior ni desactivar los disparadores de PostgreSQL para resolver errores.
 - Usar finanzas/ajustes.py y la situación calculada de anticipos. Conservar el vale, sus equivalentes y el estado al cierre. Distinguir caja, justificación, reclasificación y flujos ordinarios. Probar solicitudes repetidas, concurrencia, informes y exportaciones por casa y región.
-- Consultar docs/AJUSTES_CIERRE.md. La aprobación se ensaya solo con datos ficticios. No habilitarla hasta que se confirmen autorización, tratamiento presupuestario y diferencias cambiarias. No permitir autoaprobación ni escritura regional.
+- Aplicar A-90 a A-92 y docs/AJUSTES_CIERRE.md. Comprobar el cargo vigente y la constancia de solicitud bajo bloqueo. Solo el director único puede confirmar su propia solicitud. Si hay otro cargo administrativo exigir dos personas de la casa, una de ellas Dirección. La suspensión del acceso no equivale a vacante. Reautenticar, exigir confirmación y registrar la resolución en la misma transacción. Sin escritura regional.
+- Vincular las rectificaciones y conservar los efectos al corte. Separar reintegros, diferencias de cambio y presupuesto ordinario. Bloquear excesos y casos sin regla específica. Proteger fechas y propietarios del libro personal sin mezclarlo con el institucional.
+- Ensayar migraciones con PostgreSQL 18 aislado. Para una copia real autorizada comprobar la huella cifrada, solicitar la frase únicamente por Pinentry, conciliar antes y después y retirar la instancia temporal. La evidencia nominal y los saldos quedan fuera de Git.
 
 ## Día 7D · Cargos y homologación
 

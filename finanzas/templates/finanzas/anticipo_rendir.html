@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load arca l10n %}
-{% block titulo %}Rendir anticipo — Arca{% endblock %}
+{% block titulo %}Rendir anticipo — ARCA{% endblock %}
 {% block titulo_topbar %}Anticipos{% endblock %}
 {% block contenido %}
 <a href="{% url 'finanzas:anticipo_detalle' a.pk %}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Anticipo</a>
@@ -40,7 +40,7 @@
     document.querySelectorAll("input.monto-linea").forEach(function (i) { var v = parseFloat(i.value); if (v > 0) total += v; });
     var resto = Math.round((entregado - total) * 100) / 100;
     caja.textContent = "Gastó " + simbolo + f.format(total) + " de " + simbolo + f.format(entregado) + ". " +
-      (resto > 0 ? "Devuelve " + simbolo + f.format(resto) + " a la cuenta." : resto < 0 ? "Gastó de más: hay que reponerle " + simbolo + f.format(-resto) + " de la cuenta." : "No sobra ni falta.");
+      (resto > 0 ? "Devuelve " + simbolo + f.format(resto) + " a la cuenta." : resto < 0 ? "El exceso de " + simbolo + f.format(-resto) + " requiere justificación y autorización específica." : "No sobra ni falta.");
   }
   document.querySelectorAll("input.monto-linea").forEach(function (i) { i.addEventListener("input", pintar); });
   pintar();

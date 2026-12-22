@@ -108,9 +108,17 @@ class MovimientoPersonal(MontoBimonedaMixin, ModeloDeOrganizacion):
             raise ValidationError(errores)
 
     def proteger_cierre(self):
-        from organizaciones.models import Membresia
+        from organizaciones.models import Ejercicio, Membresia
         from regiones.models import TrasladoMiembro
         Membresia.objects.select_for_update().get(pk=self.membresia_id)
+        fecha = self.fecha
+        if self.pk:
+            anterior = MovimientoPersonal.objects.select_for_update().get(pk=self.pk)
+            if (self.membresia_id, self.organizacion_id) != (anterior.membresia_id, anterior.organizacion_id):
+                raise ValidationError("La cuenta y su casa son inalterables.")
+            fecha = min(fecha, anterior.fecha)
+        if Ejercicio.objects.filter(organizacion_id=self.organizacion_id, cerrado=True, fecha_fin__gte=fecha).exists():
+            raise ValidationError("La fecha afecta a un ejercicio cerrado. Se conserva el historial personal.")
         if TrasladoMiembro.objects.filter(origen_id=self.membresia_id).exists() or (
                 self.pk and TrasladoMiembro.objects.filter(entrada_id=self.pk).exists()):
             raise ValidationError("Cuenta cerrada o asiento de traslado protegido.")

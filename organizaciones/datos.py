@@ -180,9 +180,10 @@ def exportar(organizacion):
     registros = aprobados().filter(organizacion=o).select_related("original")
     if registros.exists():
         _hoja(libro, "Ajustes de cierre", [("ID", 12), ("Original", 12), ("Fecha", 12), ("Clase", 24),
-              ("Moneda", 12), ("Importe", 15), ("Caja", 15), ("USD", 15), ("VES", 15), ("Diferencia", 15)], [
+              ("Moneda", 12), ("Importe", 15), ("Caja", 15), ("USD", 15), ("VES", 15), ("Diferencia", 15),
+              ("Rectifica", 14), ("Autorización", 20)], [
             (a.pk, a.original_id, a.fecha, a.get_clase_display(), a.original.moneda, a.monto, a.neto,
-             a.monto_usd, a.monto_ves, a.diferencia_cambio) for a in registros.order_by("fecha", "pk")
+             a.monto_usd, a.monto_ves, a.diferencia_cambio, a.rectifica_id, a.get_modo_display()) for a in registros.order_by("fecha", "pk")
         ])
 
     arqueos = Arqueo.objects.filter(organizacion=o).select_related("cuenta", "cuenta__caja", "realizado_por").order_by("fecha", "pk")

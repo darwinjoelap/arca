@@ -1,6 +1,16 @@
 # Estado del proyecto
 
-## Día 7E.1 · Punto de continuación
+## Día 7E.2 · Punto de continuación
+
+Rama `feature/arcadeo-launch`, commit local «ARCA · Día 7E.2 · Autorización local y conciliación de ajustes de cierre», hijo de `d63dc9817bbf6d4582b203b10a29ad1ac63c89f6`. Rigen A-90 a A-92. Aprobación activa en el candidato local, con firma individual o doble según cargo. Consultar [ajustes de cierre](AJUSTES_CIERRE.md) antes de intervenir. No se publicó ni se alteró producción, la infraestructura o la homologación.
+
+**448 pruebas aprobadas, 0 fallidas** sobre PostgreSQL 18.6 aislado. Se añadieron 15 pruebas a la referencia de 433 y se actualizó la expectativa previa sobre excesos. Django y `pip check` conformes. Sin migraciones pendientes ni cambios de modelo por generar. Se probaron PDF, Excel y QR. Persisten W005 y W021 de HSTS en la verificación local de despliegue.
+
+Respaldo verificado de 7A restaurado con GnuPG en una instancia temporal. Tras las 13 migraciones anteriores se comprobaron por separado `core.0014`, `finanzas.0006`, `finanzas.0007` y la nueva `finanzas.0008_autorizacion_ajustes`. Sin cambios en columnas preexistentes, saldos, permisos, presupuestos o movimientos. De 146 a 156 restricciones FK y CHECK validadas. Evidencia privada fuera del repositorio. La reversión con firmas quedó bloqueada en un ensayo independiente con datos ficticios.
+
+**Lanzamiento pendiente.** Revisar el aviso de Pillow, los casos contables protegidos y la lista de salida de 7C. Repetir respaldo y conciliación del corte. La copia utilizada carecía de anticipos y partidas, cubiertos en pruebas sintéticas. No habilitar excesos ni compensar devoluciones de reintegros sin regla específica. Detenerse hasta nueva autorización del propietario.
+
+## Día 7E.1 · Antecedentes
 
 Rama `feature/arcadeo-launch`, commit local «ARCA · Día 7E.1 · Protección de cierres y ajustes documentados», hijo de `4f0676bd8f9e0d7227b5233a4dfa0c5fbd3eb283`. Referencia previa de 416 pruebas. Resultado nuevo de **433 aprobadas, 0 fallidas** en PostgreSQL 18.6 aislado, incluidas 17 regresiones nuevas. Sin publicación, cambios de infraestructura, pruebas con datos reales ni homologación.
 

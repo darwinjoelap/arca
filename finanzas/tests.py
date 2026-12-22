@@ -617,16 +617,17 @@ class AnticipoTests(LibroMixin, TestCase):
         self.assertContains(self.client.post(url, {"fecha": str(self.hoy), "monto_0": "5"}), "Elige un concepto o escribe el detalle")
         self.assertContains(self.client.post(url, {"fecha": str(self.hoy), "descripcion_0": "Taxi"}), "Falta el monto")
         self.assertEqual(Anticipo.objects.get().estado, "pendiente")
-        self.client.post(url, {"fecha": str(self.hoy), "descripcion_0": "Taxi", "monto_0": "26"})
+        respuesta = self.client.post(url, {"fecha": str(self.hoy), "descripcion_0": "Taxi", "monto_0": "26"})
+        self.assertContains(respuesta, "autorización específica")
         a.refresh_from_db()
-        self.assertEqual((a.gastado, a.devuelto), (D("26"), D("-6")))   # gastó de más: se le repone
-        self.assertEqual(saldo_cuenta(self.usd), D("24"))
+        self.assertEqual((a.estado, a.entrega.estado, a.gastos.count()), ("pendiente", "confirmado", 0))
+        self.assertEqual(saldo_cuenta(self.usd), D("30"))
         self.entregar(monto="10")
         b = Anticipo.objects.order_by("-pk").first()
         self.client.post(reverse("finanzas:anticipo_rendir", args=[b.pk]), {"fecha": str(self.hoy)})   # no gastó nada
         b.refresh_from_db()
         self.assertEqual((b.estado, b.gastado, b.gastos.count()), ("rendido", D("0"), 0))
-        self.assertEqual(saldo_cuenta(self.usd), D("24"))
+        self.assertEqual(saldo_cuenta(self.usd), D("30"))
 
     def test_anular_y_proteccion_del_egreso_provisional(self):
         self.entrar("dir_a")

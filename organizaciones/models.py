@@ -317,9 +317,10 @@ class Membresia(ModeloDeOrganizacion):
     def save(self, *args, **kwargs):
         from regiones.models import Cargo, TipoCompartido, AccesoRegional
         anterior = None
-        if self.pk:
-            # Mismo orden de bloqueo que la pantalla del director.
+        if self.pk or self.es_dueno or self.es_administrador:
+            # Serializar también los nombramientos con la autorización de ajustes.
             Organizacion.objects.select_for_update().only("pk").get(pk=self.organizacion_id)
+        if self.pk:
             anterior = Membresia.objects.select_for_update(of=("self",)).get(pk=self.pk)
         self.consulta_personal_ajena = bool(anterior and anterior.consulta_personal_ajena)
         cambia_acceso = anterior and any(
