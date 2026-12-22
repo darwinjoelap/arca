@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 
 from cambio.services import SinTasaError, convertir
 from core.models import Usuario
-from finanzas.models import Anticipo, CuotaMiembro, Movimiento
+from finanzas.models import CuotaMiembro, Movimiento
 from finanzas.services import estado_cuotas, tasa_para
 from organizaciones.models import Ejercicio, Membresia, Organizacion, TipoMiembro
 from organizaciones.services import clave_temporal, validar_limite_usuarios
@@ -53,7 +53,8 @@ class TrasladoForm(forms.Form):
 
 
 def validar_obligaciones(m, fecha):
-    if Anticipo.objects.filter(organizacion=m.organizacion, miembro=m, estado="pendiente").exists():
+    from finanzas.ajustes import pendientes
+    if pendientes(organizacion=m.organizacion, miembro=m).exists():
         raise ValidationError("Debe rendir los anticipos pendientes.")
     if Movimiento.objects.filter(miembro=m, estado=Movimiento.Estado.REGISTRADO).exists():
         raise ValidationError("Hay movimientos pendientes de aprobación.")

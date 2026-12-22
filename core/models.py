@@ -142,6 +142,7 @@ class RegistroAuditoria(models.Model):
         ASIGNAR = "asignar", "Asignación a un miembro"
         REGISTRAR_ARQUEO = "registrar_arqueo", "Arqueo de cuenta"
         AJUSTAR_ARQUEO = "ajustar_arqueo", "Ajuste por diferencia de arqueo"
+        AJUSTE_CIERRE = "ajuste_cierre", "Ajuste de ejercicio cerrado"
         ENTREGAR_ANTICIPO = "entregar_anticipo", "Entrega de anticipo"
         RENDIR_ANTICIPO = "rendir_anticipo", "Rendición de anticipo"
         ANULAR_ANTICIPO = "anular_anticipo", "Anulación de anticipo"

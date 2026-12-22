@@ -5,7 +5,7 @@ from django.db.models import Case, F, Q, Sum, When
 from django.utils import timezone
 
 from core.models import RegistroAuditoria
-from organizaciones.models import Ejercicio, Membresia, Organizacion
+from organizaciones.models import Membresia, Organizacion
 from regiones.models import Region
 from .models import Cuenta, EventoTransferencia, Transferencia
 
@@ -59,8 +59,8 @@ def cuenta_local(casa, pk, moneda):
 
 
 def registrar(t, miembro, tipo, fecha, cuenta, motivo=""):
-    ejercicio = Ejercicio.objects.select_for_update().filter(organizacion_id=miembro.organizacion_id,
-        cerrado=False, fecha_inicio__lte=fecha, fecha_fin__gte=fecha).first()
+    from .services import ejercicio_para
+    ejercicio = ejercicio_para(miembro.organizacion, fecha, bloquear=True)
     if not ejercicio or fecha > timezone.localdate():
         raise ValidationError("La fecha debe pertenecer a un ejercicio abierto y no ser futura.")
     evento = EventoTransferencia(transferencia=t, tipo=tipo, fecha=fecha, cuenta=cuenta,

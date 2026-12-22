@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from simple_history.models import HistoricalRecords
 
 
@@ -76,12 +76,18 @@ class TasaCambio(models.Model):
         del libro que esperan aprobación; la cuenta personal se suma en su fase."""
         from finanzas.models import Movimiento
 
-        return [self.movimientos.filter(estado=Movimiento.Estado.REGISTRADO)]
+        from organizaciones.models import Ejercicio
+
+        cierres = Ejercicio.objects.filter(organizacion_id=models.OuterRef("organizacion_id"),
+                                          cerrado=True, fecha_fin__gte=models.OuterRef("fecha"))
+        return [self.movimientos.select_related("ejercicio").select_for_update(of=("self", "ejercicio")).filter(
+            ~models.Exists(cierres), estado=Movimiento.Estado.REGISTRADO, ejercicio__cerrado=False)]
 
     def tiene_transacciones(self):
         """True si algún movimiento (del libro o personal) quedó con esta tasa."""
         return self.movimientos.exists() or self.movimientos_personales.exists()
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
         valor_cambio = self.pk and self.valor != self._valor_original
         super().save(*args, **kwargs)

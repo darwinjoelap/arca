@@ -18,6 +18,7 @@ from finanzas.models import Concepto, Movimiento, Traslado
 from presupuestos.services import comparativo as comparativo_presupuesto
 from presupuestos.services import meses_del_ejercicio
 
+from .ajustes import notas as notas_ajustes
 from .estructura import (
     ENTERO, FECHA, GRUPO, MONTO, NORMAL, PORCENTAJE, SECCION, SUBTOTAL, TEXTO, TOTAL, Columna, Fila, Reporte,
 )
@@ -100,7 +101,7 @@ def _bloque_conceptos(filas, items, total_del_tipo, extra=lambda monto: []):
 # --- 1. Estado de ingresos y egresos ---------------------------------------
 
 
-def estado_ingresos_egresos(organizacion, desde, hasta, caja, moneda):
+def estado_ingresos_egresos(organizacion, desde, hasta, caja, moneda, *, incluir_ajustes=True):
     datos = totales_por_concepto(organizacion, desde, hasta, caja, moneda)
     total_ing = sum((m for _, _, m, _ in datos["ingreso"]), CERO)
     total_egr = sum((m for _, _, m, _ in datos["egreso"]), CERO)
@@ -122,7 +123,8 @@ def estado_ingresos_egresos(organizacion, desde, hasta, caja, moneda):
                   Columna("% del total", PORCENTAJE, 1)],
         filas=filas,
         notas=["Cada movimiento se expresa con la tasa de cambio del día en que se registró.",
-               "Los traslados entre cuentas no son ingresos ni egresos y no aparecen aquí."],
+               "Los traslados entre cuentas no son ingresos ni egresos y no aparecen aquí."]
+              + (notas_ajustes(organizacion, desde, hasta, caja) if incluir_ajustes else []),
         firmas=["Elaborado por", "Revisado por"],
     )
 
@@ -252,7 +254,8 @@ def flujo_mensual(organizacion, ejercicio, caja, moneda, hoy=None):
         columnas=[Columna("Mes", TEXTO, 2), Columna("Ingresos", MONTO, 1.4), Columna("Egresos", MONTO, 1.4),
                   Columna("Resultado del mes", MONTO, 1.5), Columna("Resultado acumulado", MONTO, 1.6)],
         filas=filas,
-        notas=["El resultado acumulado es la suma de los resultados mensuales; no incluye los saldos iniciales de las cuentas."],
+        notas=["El resultado acumulado es la suma de los resultados mensuales; no incluye los saldos iniciales de las cuentas."]
+              + notas_ajustes(organizacion, ejercicio.fecha_inicio, ejercicio.fecha_fin, caja),
     )
 
 
@@ -292,6 +295,9 @@ def presupuesto_vs_real(presupuesto, mes):
     s = SIMBOLO[presupuesto.moneda]
     notas = [f"Acumulado: {c.meses} mes(es) del ejercicio {presupuesto.ejercicio.nombre}, hasta {nombre_mes(c.mes).lower()}.",
              "«% ejec.» es lo real sobre lo presupuestado. En verde, lo favorable: menos egresos o más ingresos que lo previsto."]
+    from presupuestos.services import fin_de_mes
+    notas += notas_ajustes(presupuesto.organizacion, presupuesto.ejercicio.fecha_inicio,
+                           min(fin_de_mes(c.mes), presupuesto.ejercicio.fecha_fin), presupuesto.caja)
     if any(l.requiere_solicitud for l in c.ingresos + c.egresos):
         notas.append("* Partida que se solicita con antelación indicando el monto exacto.")
     if presupuesto.estado != presupuesto.Estado.APROBADO:
@@ -319,6 +325,8 @@ def _neto_hasta(cuenta, antes_de):
     t = Traslado.objects.filter(estado="confirmado", fecha__lt=antes_de)
     saldo -= t.filter(cuenta_origen=cuenta).aggregate(s=Sum("monto_origen"))["s"] or CERO
     saldo += t.filter(cuenta_destino=cuenta).aggregate(s=Sum("monto_destino"))["s"] or CERO
+    from finanzas.ajustes import aprobados
+    saldo += aprobados().filter(original__cuenta=cuenta, fecha__lt=antes_de).aggregate(s=Sum("neto", default=0))["s"]
     from finanzas.transferencias import asientos
     return saldo + asientos().filter(cuenta=cuenta, fecha__lt=antes_de).aggregate(s=Sum("neto", default=0))["s"]
 
@@ -343,6 +351,10 @@ def libro_cuenta(cuenta, desde, hasta):
     for e in eventos().filter(cuenta=cuenta, fecha__range=(desde, hasta)).select_related("transferencia"):
         asientos.append((e.fecha, 2, e.pk, "TR", f"Transferencia {e.tipo} · {e.transferencia.uuid_cliente}",
                          e.transferencia.referencia, max(e.neto, CERO), max(-e.neto, CERO)))
+    from finanzas.ajustes import aprobados
+    for a in aprobados().filter(original__cuenta=cuenta, fecha__range=(desde, hasta)).select_related("original"):
+        asientos.append((a.fecha, 3, a.pk, "AJ", f"Ajuste #{a.pk} · {a.get_clase_display()} · "
+                         f"vale #{a.original.numero_vale}", "", max(a.neto, CERO), max(-a.neto, CERO)))
     asientos.sort(key=lambda a: a[:3])
 
     filas = [Fila([None, None, "Saldo anterior", None, None, None, saldo], SUBTOTAL)]
@@ -391,7 +403,8 @@ def libro_diario(organizacion, desde, hasta, caja, moneda):
                   Columna("Tasa", MONTO, 0.9), Columna(f"Ingreso ({SIMBOLO[moneda]})", MONTO, 1.2),
                   Columna(f"Egreso ({SIMBOLO[moneda]})", MONTO, 1.2)],
         filas=filas, horizontal=True,
-        notas=["«Monto original» es lo registrado en la moneda de la cuenta; «Tasa» es Bs. por dólar del día del movimiento."],
+        notas=["«Monto original» es lo registrado en la moneda de la cuenta; «Tasa» es Bs. por dólar del día del movimiento."]
+              + notas_ajustes(organizacion, desde, hasta, caja),
         firmas=["Elaborado por", "Revisado por"],
     )
 

@@ -15,7 +15,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
-from finanzas.models import Anticipo, Concepto, Cuenta, Movimiento, Traslado
+from finanzas import ajustes
+from finanzas.models import Concepto, Cuenta, Movimiento, Traslado
 from organizaciones.models import Ejercicio, Organizacion
 from presupuestos.models import PartidaPresupuestaria, Presupuesto
 from presupuestos.services import fin_de_mes, meses_del_ejercicio
@@ -72,6 +73,8 @@ def fondos(ids, moneda):
             saldos[casa] += valor * signo
     from finanzas.transferencias import netos
     for casa, total in netos(cuentas, "cuenta__organizacion_id"):
+        saldos[casa] += total
+    for casa, total in ajustes.netos(cuentas, "organizacion_id"):
         saldos[casa] += total
     return saldos
 
@@ -304,16 +307,30 @@ def construir(ctx):
     if "presupuestos" in caps:
         informes.append(ejecutar(ctx, grupos, avisos))
     if "anticipos_cuotas" in caps:
-        pendientes = Anticipo.objects.filter(organizacion_id__in=vigentes, estado="pendiente",
+        pendientes = ajustes.pendientes(organizacion_id__in=vigentes,
             cuenta__organizacion_id=F("organizacion_id"), cuenta__moneda=moneda).order_by("fecha", "pk")
         anticipos = tabla("anticipos", "Pendientes de rendición", ["Casa", "Entrega", *importes("Monto")],
                           [(ids[i], d.isoformat(), v) for i, d, v in pendientes.values_list(
-                              "organizacion_id", "fecha", "monto")])
+                              "organizacion_id", "fecha", "pendiente_actual")])
         anticipos.notas = ["Pendientes actuales en moneda original de casas vigentes, sin filtro de fecha o categoría."]
         informes.append(anticipos)
         for nombre in sorted({f.celdas[0] for f in anticipos.filas}):
             avisos.append([nombre, "Anticipos pendientes de rendición", "anticipos"])
     if "movimientos" in caps:
+        from reportes.ajustes import detalle as detalle_ajustes
+        registros = ajustes.aprobados().filter(organizacion_id__in=ids, fecha__range=(inicio, fin))
+        if "anticipos_cuotas" not in caps:
+            registros = registros.exclude(clase__in=ajustes.RENDICION)
+        if ctx["ejercicios"] is not None:
+            registros = registros.filter(ejercicio__in=ctx["ejercicios"])
+        if ctx["concepto"] or ctx["partida"] is not None:
+            registros = registros.filter(original__in=universo)
+        if ctx["clave"] != "ajustes":
+            registros = registros.none()
+        rep_ajustes = detalle_ajustes(registros, moneda, ids)
+        rep_ajustes.notas.append("Fecha y ejercicio del ajuste. Concepto y partida de la operación original.")
+        informes.append(rep_ajustes)
+        resumen.notas.append("Consulte los ajustes de cierre por separado. Sus efectos en caja integran los fondos actuales.")
         datos = mov.order_by("-fecha", "-pk").values_list(
             "organizacion_id", "fecha", "numero_vale", "tipo", "concepto_id", "partida_regional", campo)
         if ctx["clave"] != "movimientos":

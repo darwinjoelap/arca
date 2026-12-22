@@ -179,6 +179,16 @@ class TransferenciasTests(Datos, TestCase):
         self.assertEqual(saldo_cuenta(self.origen), 75)
         self.assertEqual(saldo_cuenta(self.destino), 100)
 
+    def test_recibir_en_destino_despues_del_cierre_del_origen(self):
+        enviar(self.a, **self.datos)
+        Ejercicio.objects.filter(organizacion=self.a.organizacion).update(cerrado=True)
+        previo = self.informe().context["rep"].filas[-1].celdas
+        self.recibir()
+        self.assertEqual(self.informe().context["rep"].filas[-1].celdas, previo)
+        self.assertEqual(saldo_cuenta(self.origen, ENERO), 75)
+        self.assertEqual(saldo_cuenta(self.destino, FEBRERO), 125)
+        self.assertEqual(EventoTransferencia.objects.count(), 2)
+
     def test_cierre(self):
         enviar(self.a, **self.datos)
         Ejercicio.objects.filter(organizacion=self.b.organizacion).update(cerrado=True)

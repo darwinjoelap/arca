@@ -61,7 +61,7 @@
           <td class="text-end text-nowrap monto {% if m.estado != 'anulado' %}monto-ingreso{% endif %}">{% if m.es_ingreso %}{{ m.moneda|simbolo }} {{ m.monto|monto }}{% endif %}</td>
           <td class="text-end text-nowrap monto {% if m.estado != 'anulado' %}monto-egreso{% endif %}">{% if not m.es_ingreso %}{{ m.moneda|simbolo }} {{ m.monto|monto }}{% endif %}</td>
           <td class="text-end">
-            {% if m.estado == 'registrado' and puede_administrar %}
+            {% if m.estado == 'registrado' and puede_administrar and not m.ejercicio.cerrado %}
             <form method="post" action="{% url 'finanzas:movimiento_aprobar' m.pk %}" class="d-inline">
               {% csrf_token %}<input type="hidden" name="volver" value="lista">
               <button type="submit" class="btn btn-sm btn-outline-success">Aprobar</button>

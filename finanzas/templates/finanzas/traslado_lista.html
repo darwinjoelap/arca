@@ -31,7 +31,7 @@
             {% if t.estado == 'anulado' %}<div class="text-decoration-none">Anulado: {{ t.motivo_anulacion }}</div>{% endif %}
           </td>
           <td class="text-end">
-            {% if t.estado != 'anulado' %}{% if puede_administrar %}<a href="{% url 'finanzas:traslado_anular' t.pk %}" class="btn btn-sm btn-outline-danger">Anular</a>{% endif %}
+            {% if t.estado != 'anulado' %}{% if puede_administrar and not t.ejercicio.cerrado %}<a href="{% url 'finanzas:traslado_anular' t.pk %}" class="btn btn-sm btn-outline-danger">Anular</a>{% endif %}
             {% else %}<span class="badge text-bg-secondary">Anulado</span>{% endif %}
           </td>
         </tr>

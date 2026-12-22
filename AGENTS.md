@@ -63,6 +63,12 @@ Aplicar A-80 y A-81 al corregir residencias o cambiar la paginación. Verificar 
 
 Reutilizar TipoRegional y AccesoRegional. Consultar regiones/services.py en cada petición. El permiso delegar es exclusivo del titular. Los permisos individuales nulos heredan el cargo y una lista vacía retira las capacidades. Usar regiones/equipo.py para reautenticar, serializar cambios de titular, invalidar sesiones y registrar el historial. Conservar Factor y las residencias al sustituir un acceso. Probar orígenes, dos regiones, concurrencia, formularios obsoletos y cada formato. Nunca inferir privilegios a partir de un nombre. Revisar docs/CIERRE_7B_COMPLEMENTARIO.md antes de publicar.
 
+## Día 7E.1 · Ejercicios cerrados
+
+- Aplicar A-86 también en altas, bajas, acciones masivas, API, sincronización y correcciones de tasa. No alterar saldos de un cierre desde un período anterior ni desactivar los disparadores de PostgreSQL para resolver errores.
+- Usar finanzas/ajustes.py y la situación calculada de anticipos. Conservar el vale, sus equivalentes y el estado al cierre. Distinguir caja, justificación, reclasificación y flujos ordinarios. Probar solicitudes repetidas, concurrencia, informes y exportaciones por casa y región.
+- Consultar docs/AJUSTES_CIERRE.md. La aprobación se ensaya solo con datos ficticios. No habilitarla hasta que se confirmen autorización, tratamiento presupuestario y diferencias cambiarias. No permitir autoaprobación ni escritura regional.
+
 ## Día 7D · Cargos y homologación
 
 - Aplicar A-85 a A-89. Venezuela es la región inicial. Conservar la arquitectura multirregional y respetar la inmutabilidad de los ejercicios cerrados.

@@ -10,7 +10,7 @@ from core.auditoria import registrar
 from core.mixins import SUPERVISAR, requiere_permiso
 from core.models import RegistroAuditoria
 
-from . import services
+from . import ajustes, services
 from .forms import AnticipoForm, AnularForm, ArqueoForm, RendicionForm
 from .models import Anticipo, Arqueo, Cuenta
 
@@ -91,14 +91,15 @@ def arqueo_ajustar(request, pk):
 
 @requiere_permiso(lectura=SUPERVISAR)
 def anticipos(request):
-    lista = Anticipo.objects.filter(organizacion=request.organizacion).select_related("cuenta", "miembro", "miembro__user")
+    lista = ajustes.situacion(Anticipo.objects.filter(organizacion=request.organizacion)).select_related(
+        "cuenta", "miembro", "miembro__user", "entrega__ejercicio")
     estado = request.GET.get("estado", "")
     if estado in Anticipo.Estado.values:
-        lista = lista.filter(estado=estado)
-    pendientes = Anticipo.objects.filter(organizacion=request.organizacion, estado=Anticipo.Estado.PENDIENTE)
+        lista = lista.filter(estado_actual=estado)
+    pendientes = ajustes.pendientes(organizacion=request.organizacion)
     por_moneda = {}
     for a in pendientes.select_related("cuenta"):
-        por_moneda[a.moneda] = por_moneda.get(a.moneda, 0) + a.monto
+        por_moneda[a.moneda] = por_moneda.get(a.moneda, 0) + a.pendiente_actual
     return render(request, "finanzas/anticipo_lista.html", {
         "anticipos": lista[:150], "estado": estado, "n_pendientes": pendientes.count(), "por_moneda": sorted(por_moneda.items()),
     })
@@ -133,15 +134,19 @@ def _anticipo(request, pk):
 
 @requiere_permiso(lectura=SUPERVISAR)
 def anticipo_detalle(request, pk):
-    anticipo = _anticipo(request, pk)
+    anticipo = get_object_or_404(ajustes.situacion(Anticipo.objects.select_related("entrega__ejercicio")),
+                                 organizacion=request.organizacion, pk=pk)
     return render(request, "finanzas/anticipo_detalle.html", {
-        "a": anticipo, "gastos": anticipo.gastos.select_related("concepto", "concepto__padre").order_by("pk"),
+        "a": anticipo, "puede_ajustar": ajustes.autorizado(request.membresia), "gastos": anticipo.gastos.select_related("concepto", "concepto__padre").order_by("pk"),
     })
 
 
 @requiere_permiso()
 def anticipo_rendir(request, pk):
     anticipo = _anticipo(request, pk)
+    if anticipo.entrega.ejercicio.cerrado:
+        messages.info(request, "El ejercicio de entrega está cerrado. Consulte los ajustes del vale.")
+        return redirect("finanzas:anticipo_detalle", pk=pk)
     if anticipo.estado != Anticipo.Estado.PENDIENTE:
         messages.info(request, "Este anticipo ya no está por rendir.")
         return redirect("finanzas:anticipo_detalle", pk=pk)
@@ -165,6 +170,9 @@ def anticipo_rendir(request, pk):
 @requiere_permiso()
 def anticipo_anular(request, pk):
     anticipo = _anticipo(request, pk)
+    if anticipo.entrega.ejercicio.cerrado:
+        messages.info(request, "El ejercicio de entrega está cerrado. Consulte los ajustes del vale.")
+        return redirect("finanzas:anticipo_detalle", pk=pk)
     if anticipo.estado != Anticipo.Estado.PENDIENTE:
         messages.info(request, "Solo se anula un anticipo que sigue por rendir.")
         return redirect("finanzas:anticipo_detalle", pk=pk)

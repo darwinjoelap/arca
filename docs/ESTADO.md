@@ -1,6 +1,14 @@
 # Estado del proyecto
 
-## Día 7D · Punto de continuación
+## Día 7E.1 · Punto de continuación
+
+Rama `feature/arcadeo-launch`, commit local «ARCA · Día 7E.1 · Protección de cierres y ajustes documentados», hijo de `4f0676bd8f9e0d7227b5233a4dfa0c5fbd3eb283`. Referencia previa de 416 pruebas. Resultado nuevo de **433 aprobadas, 0 fallidas** en PostgreSQL 18.6 aislado, incluidas 17 regresiones nuevas. Sin publicación, cambios de infraestructura, pruebas con datos reales ni homologación.
+
+A-86 se aplica en servicios y PostgreSQL. Se conserva el cierre y se puede tramitar la solicitud desde el vale. **La aprobación de ajustes queda deshabilitada.** Solo se ensayó la contabilización con datos ficticios. El propietario debe resolver las tres decisiones de [ajustes de cierre](AJUSTES_CIERRE.md) antes de habilitar efectos financieros. Con un único director, conservar la solicitud pendiente.
+
+Se validaron Django, dependencias con `pip check`, coherencia de modelos y migraciones desde cero y desde el esquema de 7D. El ensayo sintético conservó ejercicios, cuentas, movimientos, anticipos, presupuestos y partidas, con saldo de 90 USD antes y después. Reversión y reaplicación sin ajustes verificadas. Con una solicitud, la reversión de finanzas.0007 quedó bloqueada y el registro se conservó. Persisten las advertencias HSTS W005 y W021 de la comprobación local de despliegue. Antes de publicar siguen pendientes el ensayo con copia autorizada, las decisiones contables y los controles de 7C y 7D. A-85 y A-87 a A-89 permanecen vigentes.
+
+## Día 7D · Antecedentes
 
 Retomar en `feature/arcadeo-launch` desde el commit local «ARCA · Día 7D · Decisiones sobre cargos, homologación y cierres», hijo de `7598e50`. Solo documentación. La referencia sigue siendo de 416 pruebas del día 7C.
 

@@ -19,6 +19,16 @@ from cambio.models import MontoBimonedaMixin
 from organizaciones.models import ModeloDeOrganizacion
 
 
+def exigir_abierto(ejercicio_id, organizacion_id, fecha):
+    from organizaciones.models import Ejercicio
+
+    ejercicio = Ejercicio.objects.select_for_update(no_key=True).get(
+        pk=ejercicio_id, organizacion_id=organizacion_id)
+    if ejercicio.cerrado or Ejercicio.objects.filter(
+            organizacion_id=organizacion_id, cerrado=True, fecha_fin__gte=fecha).exists():
+        raise ValidationError("Ejercicio cerrado. Conserve el original y tramite el ajuste en un ejercicio abierto.")
+
+
 class Caja(ModeloDeOrganizacion):
     nombre = models.CharField(max_length=80)
     descripcion = models.CharField("descripción", max_length=200, blank=True)
@@ -290,6 +300,7 @@ class Movimiento(MontoBimonedaMixin, ModeloDeOrganizacion):
     def transicionar(self, nuevo_estado, usuario, motivo=None):
         """Único método que cambia `estado`."""
         self.refresh_from_db(from_queryset=Movimiento.objects.select_for_update())
+        exigir_abierto(self.ejercicio_id, self.organizacion_id, self.fecha)
         if self.miembro_id:
             from organizaciones.models import Membresia
             from regiones.models import TrasladoMiembro
@@ -415,6 +426,7 @@ class Traslado(ModeloDeOrganizacion):
     @transaction.atomic
     def anular(self, usuario, motivo):
         self.refresh_from_db(from_queryset=Traslado.objects.select_for_update())
+        exigir_abierto(self.ejercicio_id, self.organizacion_id, self.fecha)
         if self.estado == self.Estado.ANULADO:
             raise ValidationError("Este traslado ya está anulado.")
         if not (motivo or "").strip():
@@ -636,4 +648,57 @@ class EventoTransferencia(RegistroTransferencia):
             models.CheckConstraint(condition=Q(tipo="rechazada", cuenta=None) |
                 Q(tipo__in=["enviada", "recibida", "devuelta"], cuenta__isnull=False),
                 name="evento_transferencia_cuenta"),
+        ]
+
+
+class AjusteCierre(ModeloDeOrganizacion):
+    """Solicitud documental. Solo la resolución aprobada afecta los saldos del abierto."""
+
+    class Clase(models.TextChoices):
+        JUSTIFICAR = "justificar", "Justificación de anticipo"
+        REINTEGRAR = "reintegrar", "Reintegro recibido"
+        RECLASIFICAR = "reclasificar", "Reclasificación sin caja"
+        ANULAR = "anular", "Compensación de asiento erróneo"
+        REDUCIR = "reducir", "Corrección a la baja"
+        AUMENTAR = "aumentar", "Corrección al alza"
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        APROBADO = "aprobado", "Aprobado"
+        RECHAZADO = "rechazado", "Rechazado"
+
+    original = models.ForeignKey(Movimiento, on_delete=models.PROTECT, related_name="ajustes_cierre")
+    ejercicio = models.ForeignKey("organizaciones.Ejercicio", on_delete=models.PROTECT)
+    fecha = models.DateField()
+    uuid_cliente = models.UUIDField(unique=True)
+    clase = models.CharField(max_length=16, choices=Clase.choices)
+    concepto = models.ForeignKey(Concepto, null=True, blank=True, on_delete=models.PROTECT)
+    monto = models.DecimalField(max_digits=18, decimal_places=4)
+    motivo = models.CharField(max_length=250)
+    comprobante = models.CharField(max_length=100)
+    solicitante = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    solicitado = models.DateTimeField(auto_now_add=True)
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDIENTE)
+    revisor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
+    revisado = models.DateTimeField(null=True)
+    observacion = models.CharField(max_length=250, blank=True)
+    # Caja en moneda de origen, con signo. Equivalentes informativos sin signo.
+    neto = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    monto_usd = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    monto_ves = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    tasa_aplicada = models.DecimalField(max_digits=18, decimal_places=4, null=True)
+    diferencia_cambio = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+
+    class Meta:
+        indexes = [models.Index(fields=["organizacion", "estado", "fecha"])]
+        constraints = [
+            models.CheckConstraint(condition=Q(monto__gt=0) & ~Q(motivo="") & ~Q(comprobante=""),
+                                   name="ajuste_documentado"),
+            models.CheckConstraint(condition=(
+                Q(estado="pendiente", revisor=None, revisado=None, neto=0) |
+                (Q(estado__in=["aprobado", "rechazado"], revisor__isnull=False, revisado__isnull=False)
+                 & ~Q(revisor=models.F("solicitante")))
+            ), name="ajuste_revision_independiente"),
+            models.UniqueConstraint(fields=["original", "clase", "comprobante"],
+                                    condition=~Q(estado="rechazado"), name="ajuste_comprobante_unico"),
         ]

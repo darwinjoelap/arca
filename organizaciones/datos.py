@@ -166,13 +166,24 @@ def exportar(organizacion):
         for c in cuotas
     ])
 
-    anticipos = Anticipo.objects.filter(organizacion=o).select_related(
+    from finanzas.ajustes import aprobados, situacion
+    anticipos = situacion(Anticipo.objects.filter(organizacion=o)).select_related(
         "cuenta", "cuenta__caja", "miembro", "miembro__user").order_by("fecha", "pk")
     _hoja(libro, "Anticipos", [("Fecha", 12), ("Cuenta", 32), ("Moneda", 9), ("Monto", 15), ("Responsable", 28),
-                                ("Para qué", 36), ("Estado", 12), ("Rendido el", 12), ("Gastado", 15)], [
+                                ("Para qué", 36), ("Estado", 12), ("Rendido el", 12), ("Gastado", 15),
+                         ("Estado actual", 16), ("Pendiente", 16), ("Justificado posterior", 20), ("Reintegrado posterior", 20)], [
         (a.fecha, f"{a.cuenta.caja.nombre} / {a.cuenta.nombre}", a.cuenta.moneda, a.monto, a.responsable, a.motivo,
-         a.get_estado_display(), a.fecha_rendicion, a.gastado) for a in anticipos
+         a.get_estado_display(), a.fecha_rendicion, a.gastado, a.estado_actual, a.pendiente_actual,
+         a.justificado, a.reintegrado) for a in anticipos
     ])
+
+    registros = aprobados().filter(organizacion=o).select_related("original")
+    if registros.exists():
+        _hoja(libro, "Ajustes de cierre", [("ID", 12), ("Original", 12), ("Fecha", 12), ("Clase", 24),
+              ("Moneda", 12), ("Importe", 15), ("Caja", 15), ("USD", 15), ("VES", 15), ("Diferencia", 15)], [
+            (a.pk, a.original_id, a.fecha, a.get_clase_display(), a.original.moneda, a.monto, a.neto,
+             a.monto_usd, a.monto_ves, a.diferencia_cambio) for a in registros.order_by("fecha", "pk")
+        ])
 
     arqueos = Arqueo.objects.filter(organizacion=o).select_related("cuenta", "cuenta__caja", "realizado_por").order_by("fecha", "pk")
     _hoja(libro, "Arqueos", [("Fecha", 12), ("Cuenta", 32), ("Moneda", 9), ("Según el sistema", 17), ("Contado", 15),

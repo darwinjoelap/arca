@@ -25,9 +25,11 @@ CERO = Decimal("0")
 def ejercicio_para(organizacion, fecha, *, bloquear=False):
     """El ejercicio abierto de la organización que contiene `fecha`, o None."""
     ejercicios = Ejercicio.objects.select_for_update(no_key=True) if bloquear else Ejercicio.objects
+    # Incluso un período que sigue abierto puede estar incluido en un saldo posterior ya cerrado.
+    cierres = Ejercicio.objects.filter(organizacion=organizacion, cerrado=True, fecha_fin__gte=fecha)
     return ejercicios.filter(
         organizacion=organizacion, cerrado=False, fecha_inicio__lte=fecha, fecha_fin__gte=fecha,
-    ).first()
+    ).exclude(organizacion_id__in=cierres.values("organizacion_id")).first()
 
 
 def _bloquear_cuentas(organizacion, *cuentas):
@@ -186,6 +188,9 @@ def _sumas_por_cuenta(organizacion, hasta=None):
     from .transferencias import netos
     for pk, total in netos(Cuenta.objects.filter(organizacion=organizacion), hasta=hasta):
         sumas[pk] = sumas.get(pk, CERO) + total
+    from .ajustes import netos as netos_ajustes
+    for pk, total in netos_ajustes(Cuenta.objects.filter(organizacion=organizacion), hasta=hasta):
+        sumas[pk] = sumas.get(pk, CERO) + total
     return sumas
 
 
@@ -309,6 +314,9 @@ def registrar_arqueo(*, organizacion, cuenta, contado, fecha, nota, usuario):
     from .models import Arqueo
 
     _bloquear_cuentas(organizacion, cuenta)
+    if Ejercicio.objects.select_for_update().filter(
+            organizacion=organizacion, fecha_fin__gte=fecha, cerrado=True).exists():
+        raise ValidationError("No se puede registrar un arqueo en un ejercicio cerrado.")
     return Arqueo.objects.create(
         organizacion=organizacion, cuenta=cuenta, fecha=fecha, contado=contado, nota=nota,
         saldo_sistema=saldo_cuenta(cuenta, fecha), realizado_por=usuario,
@@ -365,6 +373,8 @@ def rendir_anticipo(anticipo, *, fecha, lineas, membresia):
         raise ValidationError("Este anticipo ya no está por rendir.")
     if fecha < anticipo.fecha:
         raise ValidationError({"fecha": "La rendición no puede ser anterior a la entrega."})
+    if ejercicio_para(anticipo.organizacion, fecha, bloquear=True) is None:
+        raise ValidationError({"fecha": "La rendición necesita un ejercicio abierto."})
     anticipo.entrega.transicionar(
         Movimiento.Estado.ANULADO, membresia.user, motivo=f"Anticipo rendido el {fecha:%d/%m/%Y}: reemplazado por los gastos reales.")
     total = CERO

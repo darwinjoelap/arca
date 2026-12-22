@@ -24,6 +24,7 @@ from core.mixins import ADMINISTRAR, SUPERVISAR, DeLaOrganizacionMixin, PermisoR
 from core.models import RegistroAuditoria
 from core.utils import eliminar_protegido
 
+from .ajustes import autorizado as puede_ajustar
 from .forms import (
     AnularForm, CajaForm, ConceptoForm, CuentaForm, CuotaForm, FiltroMovimientosForm, MovimientoForm, TrasladoForm,
 )
@@ -77,7 +78,7 @@ class MovimientoListView(ListView):
     def get_queryset(self):
         self.filtro = FiltroMovimientosForm(self.request.GET or None, organizacion=self.request.organizacion)
         qs = movimientos_visibles(self.request).select_related(
-            "cuenta", "caja", "concepto", "concepto__padre", "miembro", "miembro__user", "registrado_por"
+            "cuenta", "caja", "concepto", "concepto__padre", "miembro", "miembro__user", "registrado_por", "ejercicio"
         )
         return self.filtro.aplicar(qs) if self.request.GET else qs
 
@@ -183,7 +184,7 @@ def movimiento_detalle(request, pk):
         pk=pk,
     )
     return render(request, "finanzas/movimiento_detalle.html", {
-        "m": movimiento, "puede_administrar_libro": tiene_permiso(request, ADMINISTRAR),
+        "m": movimiento, "puede_ajustar": puede_ajustar(request.membresia), "puede_administrar_libro": tiene_permiso(request, ADMINISTRAR),
     })
 
 
@@ -243,7 +244,7 @@ class TrasladoListView(PermisoRequeridoMixin, DeLaOrganizacionMixin, ListView):
 
     def get_queryset(self):
         return super().get_queryset().select_related(
-            "cuenta_origen", "cuenta_origen__caja", "cuenta_destino", "cuenta_destino__caja", "registrado_por"
+            "cuenta_origen", "cuenta_origen__caja", "cuenta_destino", "cuenta_destino__caja", "registrado_por", "ejercicio"
         )
 
 
@@ -406,7 +407,12 @@ def caja_eliminar(request, pk):
 @requiere_permiso()
 @require_POST
 def cuenta_eliminar(request, pk):
-    return eliminar_protegido(request, get_object_or_404(Cuenta, pk=pk, organizacion=request.organizacion), "finanzas:caja_lista")
+    from organizaciones.models import Ejercicio
+    cuenta = get_object_or_404(Cuenta, pk=pk, organizacion=request.organizacion)
+    if cuenta.saldo_inicial and Ejercicio.objects.filter(organizacion=request.organizacion, cerrado=True).exists():
+        messages.error(request, "El saldo inicial está protegido por el cierre.")
+        return redirect("finanzas:caja_lista")
+    return eliminar_protegido(request, cuenta, "finanzas:caja_lista")
 
 
 # --- Conceptos -------------------------------------------------------------

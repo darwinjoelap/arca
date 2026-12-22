@@ -41,7 +41,11 @@
   <div class="card-footer bg-transparent d-flex flex-wrap gap-2 p-3">
     <a href="{% url 'finanzas:movimiento_lista' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Movimientos</a>
     <a href="{% url 'reportes:comprobante' m.pk %}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf"></i> Comprobante</a>
-    {% if puede_administrar_libro %}
+    {% if m.ejercicio.cerrado %}
+      {% if puede_ajustar and m.estado == 'confirmado' %}
+      <a class="btn btn-arca-primary btn-sm" href="{% url 'finanzas:ajustes_cierre' m.pk %}">Ajustes de cierre</a>
+      {% endif %}
+    {% elif puede_administrar_libro %}
       {% if m.estado == 'registrado' %}
       <form method="post" action="{% url 'finanzas:movimiento_aprobar' m.pk %}">{% csrf_token %}
         <button type="submit" class="btn btn-sm btn-outline-success">Aprobar</button>
@@ -53,7 +57,8 @@
     {% endif %}
   </div>
 </div>
-{% if m.estado != 'anulado' %}
+{% if m.ejercicio.cerrado %}<p class="text-muted mt-3">Ejercicio cerrado. El vale original permanece inalterado.</p>
+{% elif m.estado != 'anulado' %}
 <p class="text-muted small mt-3" style="max-width: 620px;">
   Un movimiento no se edita. Si tiene un error, se anula con su motivo y se registra de nuevo: así el libro conserva su historia.
 </p>

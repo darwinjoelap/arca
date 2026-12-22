@@ -22,9 +22,9 @@
     <td class="fw-semibold">{{ a.responsable }}</td>
     <td>{{ a.motivo }}<div class="small text-muted">{{ a.cuenta.nombre }}</div></td>
     <td class="text-end monto">{{ a.moneda|simbolo }} {{ a.monto|monto }}</td>
-    <td class="text-end monto">{% if a.gastado is not None %}{{ a.moneda|simbolo }} {{ a.gastado|monto }}{% else %}—{% endif %}</td>
-    <td>{% if a.estado == 'pendiente' %}<span class="badge text-bg-warning"><i class="bi bi-hourglass-split"></i> Por rendir</span>{% elif a.estado == 'rendido' %}<span class="badge text-bg-success">Rendido</span>{% else %}<span class="badge text-bg-secondary">Anulado</span>{% endif %}</td>
-    <td class="text-end text-nowrap">{% if a.estado == 'pendiente' and puede_administrar %}<a href="{% url 'finanzas:anticipo_rendir' a.pk %}" class="btn btn-sm btn-arca-primary">Rendir</a> {% endif %}<a href="{% url 'finanzas:anticipo_detalle' a.pk %}" class="btn btn-sm btn-outline-secondary">Ver</a></td>
+    <td class="text-end monto">{% if a.justificado or a.reintegrado %}{{ a.moneda|simbolo }} {{ a.justificado|monto }}<small class="d-block">Pendiente {{ a.pendiente_actual|monto }}</small>{% elif a.gastado is not None %}{{ a.moneda|simbolo }} {{ a.gastado|monto }}{% else %}—{% endif %}</td>
+    <td>{% if a.estado_actual == 'pendiente' %}<span class="badge text-bg-warning"><i class="bi bi-hourglass-split"></i> Por rendir</span>{% elif a.estado_actual == 'rendido' %}<span class="badge text-bg-success">Rendido</span>{% else %}<span class="badge text-bg-secondary">Anulado</span>{% endif %}</td>
+    <td class="text-end text-nowrap">{% if a.estado_actual == 'pendiente' and puede_administrar and not a.entrega.ejercicio.cerrado %}<a href="{% url 'finanzas:anticipo_rendir' a.pk %}" class="btn btn-sm btn-arca-primary">Rendir</a> {% endif %}<a href="{% url 'finanzas:anticipo_detalle' a.pk %}" class="btn btn-sm btn-outline-secondary">Ver</a></td>
   </tr>{% endfor %}</tbody>
 </table></div>
 {% else %}<div class="empty-state"><i class="bi bi-hourglass-split d-block mb-2"></i>{% if estado %}No hay anticipos en ese estado.{% else %}Todavía no hay anticipos.{% endif %}</div>{% endif %}

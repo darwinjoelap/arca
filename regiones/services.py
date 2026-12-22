@@ -62,7 +62,8 @@ def comparar(usuario, region_id, ids, desde, hasta, moneda):
     casas = Organizacion.objects.filter(Organizacion.q_vigente(), region_id=region_id, pk__in=ids)
     if len(casas) != len(ids) or moneda not in ("USD", "VES") or desde > hasta:
         raise PermissionDenied
-    return {c.pk: estado_ingresos_egresos(c, desde, hasta, None, moneda) for c in casas}
+    return {c.pk: estado_ingresos_egresos(c, desde, hasta, None, moneda, incluir_ajustes=False)
+            for c in casas}
 
 
 @transaction.atomic

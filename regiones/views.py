@@ -38,7 +38,7 @@ def informe(request, casa_id, formato):
     moneda = request.GET.get("moneda", "USD")
     if desde > hasta or moneda not in ("USD", "VES"):
         return HttpResponse(status=400)
-    reporte = estado_ingresos_egresos(casa, desde, hasta, None, moneda)
+    reporte = estado_ingresos_egresos(casa, desde, hasta, None, moneda, incluir_ajustes=False)
     exportar, mime = formatos[formato]
     return HttpResponse(exportar(reporte, casa, request.user.username), content_type=mime)
 

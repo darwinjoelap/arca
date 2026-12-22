@@ -1,11 +1,13 @@
 from django.urls import path
 
 from .views_transferencias import bandeja
+from .views_ajustes import ajustes_cierre
 from . import views, views_cierre as cierre
 
 app_name = "finanzas"
 
 urlpatterns = [
+    path("movimientos/<int:pk>/ajustes/", ajustes_cierre, name="ajustes_cierre"),
     path("transferencias/", bandeja, name="transferencias"),
     path("", views.MovimientoListView.as_view(), name="movimiento_lista"),
     path("ingreso/nuevo/", views.movimiento_registrar, {"tipo": "ingreso"}, name="ingreso_registrar"),

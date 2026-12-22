@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load arca %}
+{% block titulo %}Ajustes de cierre — ARCA{% endblock %}
+{% block titulo_topbar %}Ajustes de cierre{% endblock %}
+{% block contenido %}
+<a href="{% url 'finanzas:movimiento_detalle' original.pk %}">Volver al vale #{{ original.numero_vale }}</a>
+<h1 class="h3 mt-3">Ajustes de un ejercicio cerrado</h1>
+<p>{{ original.ejercicio }} · {{ original.titulo }} · {{ original.cuenta }} · {{ original.moneda }} {{ original.monto|monto }}</p>
+{% if not habilitada %}<div class="alert alert-warning">La aprobación está deshabilitada. Las solicitudes pendientes no afectan los saldos.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <form method="post" class="card card-arca p-3">{% csrf_token %}
+      <h2 class="h5">Solicitar ajuste</h2>
+      <p class="small">Use la moneda de la cuenta original. Documente el reintegro únicamente al recibirlo. Una justificación o reclasificación no mueve fondos.</p>
+      {{ form.as_p }}
+      <button name="accion" value="solicitar" class="btn btn-arca-primary">Enviar a revisión</button>
+    </form>
+  </div>
+  <div class="col-lg-7">
+    <h2 class="h5">Historial del vale</h2>
+    {% for a in historial %}
+    <article class="card card-arca p-3 mb-3">
+      <h3 class="h6">#{{ a.pk }} · {{ a.get_clase_display }} · {{ a.get_estado_display }}</h3>
+      <p>{{ a.fecha }} · {{ original.moneda }} {{ a.monto|monto }} · {{ a.concepto|default:"" }}<br>
+      Solicitó {{ a.solicitante.nombre_para_mostrar }} · {{ a.solicitado }}<br>
+      Comprobante {{ a.comprobante }} · {{ a.motivo }}</p>
+      {% if a.revisor_id %}
+        <p>Revisó {{ a.revisor.nombre_para_mostrar }} · {{ a.revisado }} · {{ a.observacion }}</p>
+        {% if a.estado == 'aprobado' %}<p>Caja {{ original.moneda }} {{ a.neto|monto }} · USD {{ a.monto_usd }} · VES {{ a.monto_ves }} · Tasa {{ a.tasa_aplicada }} · Diferencia cambiaria {% if original.moneda == 'USD' %}VES{% else %}USD{% endif %} {{ a.diferencia_cambio }}</p>{% endif %}
+      {% elif a.solicitante_id != user.pk %}
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="solicitud" value="{{ a.pk }}">
+          {{ revision.as_p }}
+          {% if habilitada %}<button name="accion" value="aprobar" class="btn btn-arca-primary">Aprobar ajuste</button>{% endif %}
+          <button name="accion" value="rechazar" class="btn btn-outline-danger">Rechazar</button>
+        </form>
+      {% else %}<small>Requiere revisión por otra persona autorizada de la casa.</small>{% endif %}
+    </article>
+    {% empty %}<p class="text-muted">Este vale no tiene solicitudes.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

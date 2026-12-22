@@ -23,6 +23,7 @@ from presupuestos.models import Presupuesto
 from presupuestos.services import meses_del_ejercicio
 
 from . import services
+from .ajustes import ajustes_cierre
 from .exportar import a_excel, a_pdf, comprobante_pdf
 from .forms import FiltroReporteForm
 
@@ -30,6 +31,8 @@ VER = "puede_ver_reportes"
 
 # clave -> (título, descripción, icono, filtros que usa, grupo)
 CATALOGO = {
+    "ajustes": ("Ajustes de cierre", "Compensaciones y rendiciones vinculadas a ejercicios cerrados.",
+                "bi-journal-check", ("periodo", "caja", "moneda"), "Resultados"),
     "estado": ("Estado de ingresos y egresos", "Cuánto entró y salió por concepto, y el resultado del período.",
                "bi-clipboard-data", ("periodo", "caja", "moneda"), "Resultados"),
     "variacion": ("Variación contra el período anterior", "Cada concepto comparado con el período anterior de igual duración.",
@@ -100,7 +103,7 @@ def reporte(request, clave):
         else:
             resultado = services.flujo_mensual(organizacion, v["ejercicio"], v["caja"], v["moneda"], hoy=timezone.localdate())
     else:
-        constructor = {"estado": services.estado_ingresos_egresos, "variacion": services.comparativo_periodos,
+        constructor = {"ajustes": ajustes_cierre, "estado": services.estado_ingresos_egresos, "variacion": services.comparativo_periodos,
                        "miembros": services.por_miembro, "diario": services.libro_diario}[clave]
         resultado = constructor(organizacion, v["desde"], v["hasta"], v["caja"], v["moneda"])
 

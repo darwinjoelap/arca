@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
+from finanzas import ajustes
 from finanzas.models import Anticipo, Concepto, Cuenta, Movimiento, Traslado
 from finanzas.services import resumen_saldos
 from inventario.services import totales_por_articulo
@@ -64,9 +65,11 @@ def indicadores(casas, desde, hasta, moneda, permisos):
                 e=Sum("monto_origen", filter=Q(cuenta_origen__in=cuentas), default=0))
             from finanzas.transferencias import asientos
             saldo += asientos().filter(cuenta__in=cuentas).aggregate(s=Sum("neto", default=0))["s"]
+            saldo += ajustes.aprobados().filter(original__cuenta__in=cuentas).aggregate(s=Sum("neto", default=0))["s"]
             datos["saldo"] = saldo + neto["i"] - neto["e"] + tr["i"] - tr["e"]
     if "anticipos_cuotas" in permisos:
-        pendientes = Anticipo.objects.filter(organizacion__in=casas, estado="pendiente").order_by()
+        ids = ajustes.pendientes(organizacion__in=casas).order_by().values("pk")
+        pendientes = Anticipo.objects.filter(pk__in=ids).order_by()
         datos["por_rendir"] = dict(pendientes.values_list("organizacion_id").annotate(n=Count("id")))
         datos["pendientes"] = sum(datos["por_rendir"].values())
     return datos
@@ -131,6 +134,8 @@ def tabla(casa, seccion, q, ctx):
         return ["Cuenta", "Moneda", "Saldo"], filas
     _, modelo, campos = LECTURAS[seccion]
     filas = modelo.objects.filter(organizacion=casa)
+    if seccion == "anticipos":
+        filas = ajustes.situacion(filas, hasta=ctx["hasta"])
     nombres = {f.name for f in modelo._meta.fields}
     if "fecha" in nombres:
         ctx["fechas"] = True
@@ -142,7 +147,8 @@ def tabla(casa, seccion, q, ctx):
         if q.get("estado_fila"):
             if q["estado_fila"] not in dict(ctx["estados"]):
                 raise ValueError
-            filas = filas.filter(estado=q["estado_fila"])
+            campo_estado = "estado_actual" if seccion == "anticipos" else "estado"
+            filas = filas.filter(**{campo_estado: q["estado_fila"]})
     if seccion in ("movimientos", "presupuestos", "partidas"):
         ctx["ejercicios"] = Ejercicio.objects.filter(organizacion=casa)
         if q.get("ejercicio"):
@@ -180,7 +186,7 @@ def tabla(casa, seccion, q, ctx):
         "partidas": ("presupuesto__ejercicio__nombre", "concepto__nombre", "presupuesto__moneda", "monto_mensual"),
         "presupuestos": ("ejercicio__nombre", "caja__nombre", "moneda", "estado"),
         "cuotas": ("membresia__nombre_visible", "concepto__nombre", "moneda", "monto"),
-        "anticipos": ("fecha", "estado", "cuenta__moneda", "monto"),
+        "anticipos": ("fecha", "estado_actual", "cuenta__moneda", "monto", "pendiente_actual"),
         "arqueos": ("fecha", "cuenta__nombre", "cuenta__moneda", "saldo_sistema", "contado"),
     }.get(seccion, campos)
     return [c.replace("__nombre", "").split("__")[-1].replace("_", " ").capitalize()
@@ -214,7 +220,7 @@ def observar(request, casa_id, seccion):
             ctx.update(indicadores(Organizacion.objects.filter(pk=casa.pk), desde, hasta, moneda, caps))
         elif seccion == "reportes":
             ctx["fechas"] = True
-            ctx["informe"] = estado_ingresos_egresos(casa, desde, hasta, None, moneda)
+            ctx["informe"] = estado_ingresos_egresos(casa, desde, hasta, None, moneda, incluir_ajustes=False)
             ctx["parametros"] = urlencode(dict(desde=desde, hasta=hasta, moneda=moneda))
         else:
             formato = q.get("formato")
