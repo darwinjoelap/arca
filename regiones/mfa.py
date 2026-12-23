@@ -68,7 +68,8 @@ class SegundoFactor:
         u = request.user
         if u.is_authenticated and not u.organizacion_cuenta_id and not confirmado(request):
             if Factor.objects.filter(usuario=u).exists() or (
-                    settings.MFA_OBLIGATORIO and privilegiado(u) and not u.debe_cambiar_clave):
+                    (settings.MFA_OBLIGATORIO or settings.MANTENIMIENTO != "abierto")
+                    and privilegiado(u) and not u.debe_cambiar_clave):
                 return redirect("mfa")
         return self.get_response(request)
 

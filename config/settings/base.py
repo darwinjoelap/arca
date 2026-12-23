@@ -23,6 +23,9 @@ SECRET_KEY = env("SECRET_KEY")
 DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+MANTENIMIENTO = env("ARCA_MANTENIMIENTO", default="abierto")
+VERIFICADORES = env.list("ARCA_VERIFICADORES", default=[])
+PILOTO = env.list("ARCA_PILOTO", default=[])
 
 # --- Aplicaciones ---------------------------------------------------------
 
@@ -66,6 +69,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.mantenimiento.Mantenimiento",
     # Después de la autenticación: resuelve request.organizacion y
     # request.membresia, y obliga a cambiar la clave temporal.
     "regiones.middleware.DominioMiddleware",
