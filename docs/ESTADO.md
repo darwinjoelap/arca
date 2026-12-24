@@ -1,5 +1,13 @@
 # Estado del proyecto
 
+## Inspección administrativa entre dominios · cierre local
+
+Implementación completada en `feature/arcadeo-launch` sobre `8989ebb62d123bf69e65230a8596fa8115ae7fae`. En modo cerrado, solo el superusuario activo de plataforma ID 1 con MFA vigente puede iniciar la [inspección de una casa](MANTENIMIENTO.md). El código se consume una sola vez en un máximo de 60 segundos. Cada pase de lectura dura hasta cinco minutos y se revoca al cerrar la sesión central. Sin migraciones nuevas.
+
+La última ejecución local en PostgreSQL 18.6 aislado terminó con **472 pruebas aprobadas y 0 fallidas**, incluidas las 24 específicas de mantenimiento e inspección. Chrome 159 local completó el recorrido HTTPS con TOTP y casas ficticias. Se verificaron cookies separadas, consulta del libro, bloqueo de sincronización y revocación central. Las consultas conservaron saldos, movimientos y membresías. Solo se registraron accesos técnicos.
+
+**Próximo paso**. Solicitar autorización para validar el acceso en infraestructura real. La inspección todavía no se ha desplegado ni probado en Railway. El mantenimiento de producción se conservó cerrado y Trinitarias permanece sin modificaciones. Antes del ensayo, confirmar que el ID 1 ya tiene un factor inscrito y recuperación disponible. La configuración de la clave de cifrado por sí sola no acredita la inscripción. Comprobar el acceso restringido, el aislamiento y la revocación sin abrir las operaciones ordinarias. La reapertura requiere confirmación independiente del propietario.
+
 ## Día 7E.2 · Punto de continuación
 
 Rama `feature/arcadeo-launch`, commit local «ARCA · Día 7E.2 · Autorización local y conciliación de ajustes de cierre», hijo de `d63dc9817bbf6d4582b203b10a29ad1ac63c89f6`. Rigen A-90 a A-92. Aprobación activa en el candidato local, con firma individual o doble según cargo. Consultar [ajustes de cierre](AJUSTES_CIERRE.md) antes de intervenir. No se publicó ni se alteró producción, la infraestructura o la homologación.

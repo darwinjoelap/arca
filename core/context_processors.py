@@ -8,6 +8,7 @@ def organizacion(request):
     puede_ingresos = puede("puede_registrar_ingresos")
     puede_egresos = puede("puede_registrar_egresos")
     return {
+        "inspeccion_administrativa": bool(getattr(request, "inspeccion_administrativa", False)),
         "organizacion_activa": getattr(request, "organizacion", None),
         "membresia_activa": membresia,
         "puede_administrar": bool(membresia and membresia.puede_administrar),

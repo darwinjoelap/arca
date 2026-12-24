@@ -38,6 +38,11 @@ class OrganizacionActivaMiddleware:
 
         libre = request.path.startswith(_PREFIJOS_LIBRES)
 
+        if getattr(request, "inspeccion_administrativa", False):
+            request.membresia = None
+            request.organizacion = request.casa_host
+            return self.get_response(request)
+
         # Clave temporal: no se usa el sistema hasta cambiarla.
         if usuario.debe_cambiar_clave and not libre:
             return redirect("password_change")

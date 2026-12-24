@@ -27,7 +27,9 @@ class DominioMiddleware:
             slug = host.removesuffix("." + DOMINIO)
             if "." in slug or slug in RESERVADOS:
                 raise Http404
-            casa = get_object_or_404(Organizacion, slug=slug)
+            casa = getattr(request, "casa_host", None) or get_object_or_404(Organizacion, slug=slug)
+            if casa.slug != slug:
+                raise PermissionDenied
             if not casa.esta_vigente:
                 raise PermissionDenied
             request.casa_host = casa
@@ -37,7 +39,7 @@ class DominioMiddleware:
                 return redirect("entrada_organizacion", slug=slug)
             if path == "/cuentas/login/":
                 return redirect("inicio")
-            if u.is_authenticated:
+            if u.is_authenticated and not getattr(request, "inspeccion_administrativa", False):
                 if u.organizacion_cuenta_id != casa.pk or request.session.get("organizacion_id", casa.pk) != casa.pk:
                     raise PermissionDenied
                 request.session["organizacion_id"] = casa.pk
@@ -57,6 +59,9 @@ class DominioMiddleware:
                 if u.debe_cambiar_clave and not path.startswith(("/cuentas/mfa/", "/cuentas/password_change/", "/cuentas/logout/")):
                     return redirect("password_change")
             if path == "/":
+                from django.conf import settings
+                if settings.MANTENIMIENTO == "cerrado" and host == ADMIN:
+                    return redirect("inspeccion_panel")
                 return redirect("/regional/" if u.is_authenticated else "/cuentas/login/")
         elif path.startswith("/regional/"):
             raise Http404

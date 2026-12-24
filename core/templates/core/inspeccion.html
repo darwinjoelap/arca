@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }} · {{ casa.nombre }} · ARCA{% endblock %}
+{% block inspeccion %}
+<main class="container py-4">
+  <a href="https://admin.arcadeo.app{% url 'inspeccion_panel' %}" rel="noreferrer">Volver a administración y gestionar la sesión</a>
+  <header><strong>ARCA · {{ casa.nombre }}</strong><h1 class="h3 mt-2">{{ titulo }}</h1></header>
+  <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Consultas de la casa">
+    {% for ruta, nombre in menu.items %}
+      <a class="btn btn-sm btn-outline-dark" href="{% url ruta %}?{{ consulta }}">{{ nombre }}</a>
+    {% endfor %}
+  </nav>
+  <form class="row g-2 align-items-end mb-3" method="get">
+    <label class="col-sm-auto">Desde<input class="form-control" name="desde" type="date" value="{{ desde|date:'Y-m-d' }}"></label>
+    <label class="col-sm-auto">Hasta<input class="form-control" name="hasta" type="date" value="{{ hasta|date:'Y-m-d' }}"></label>
+    <label class="col-sm-auto">Moneda del informe<select class="form-select" name="moneda">
+      <option{% if moneda == 'USD' %} selected{% endif %}>USD</option>
+      <option{% if moneda == 'VES' %} selected{% endif %}>VES</option>
+    </select></label>
+    <div class="col-sm-auto"><button class="btn btn-dark">Consultar</button></div>
+  </form>
+  {% if pendientes != None %}<p>Ingresos {{ ingresos|default_if_none:"—" }} · Egresos {{ egresos|default_if_none:"—" }} {{ moneda }} · Anticipos pendientes {{ pendientes }}</p>{% endif %}
+  {% if titular %}<h2 class="h5">{{ titular }}</h2>{% endif %}
+  {% for m in titulares %}<a class="me-3" href="{% url 'personal:cuenta_de_miembro' m.pk %}?{{ consulta }}">{{ m.nombre }}</a>{% endfor %}
+  {% if anticipo %}<p>Entrega {{ anticipo.monto }} {{ anticipo.cuenta.moneda }} · Rendición {{ anticipo.fecha_rendicion|default:"Pendiente" }}</p>{% endif %}
+  <div class="table-responsive mt-3">
+    <table class="table table-striped align-middle">
+      <thead><tr>{% for columna in columnas %}<th>{{ columna }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for fila in pagina %}<tr>
+        {% for valor in fila %}<td>{% if detalle and forloop.first %}<a href="{% url detalle valor %}?{{ consulta }}">{{ valor }}</a>{% else %}{{ valor|default_if_none:"—" }}{% endif %}</td>{% endfor %}
+      </tr>{% empty %}<tr><td colspan="{{ columnas|length }}">Sin registros para esta consulta.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% if pagina.has_previous %}<a href="?{{ consulta }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+  {% if pagina.has_next %}<a href="?{{ consulta }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+  {% for a in ajustes %}<p>{{ a.fecha }} · {{ a.get_clase_display }} · {{ a.monto }} · {{ a.get_estado_display }}</p>{% endfor %}
+  {% for c in cargos %}{% if forloop.first %}<h2 class="h5">Historial de cargos</h2>{% endif %}
+    <p>{{ c.desde }} · {{ c.miembro.nombre }} · {{ c.tipo.nombre|default:"Sin tipo registrado" }} · {{ c.activo|yesno:"Activo,Inactivo" }}</p>
+  {% endfor %}
+</main>
+{% endblock %}

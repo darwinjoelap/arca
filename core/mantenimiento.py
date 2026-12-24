@@ -1,9 +1,11 @@
 """Barrera de corte. Solo reduce el acceso, sin sustituir los permisos de ARCA."""
 from django.conf import settings
 from django.http import HttpResponse, JsonResponse
+from django.urls import Resolver404, resolve
 
 from organizaciones.models import Membresia, Organizacion
 from regiones.middleware import ADMIN, DOMINIO
+from .pase_inspeccion import CANJE, PANEL, PASE, casa_de, inspector, titular
 
 
 LECTURA = ("GET", "HEAD")
@@ -23,6 +25,8 @@ def admitido(host, usuario):
     """Comprobar antes de iniciar sesión y de nuevo en cada petición."""
     if settings.MANTENIMIENTO == "abierto":
         return True
+    if settings.MANTENIMIENTO == "cerrado":
+        return host == ADMIN and titular(usuario)
     if settings.MANTENIMIENTO not in ("verificacion", "piloto") or not usuario.is_active:
         return False
     if host == ADMIN:
@@ -37,7 +41,45 @@ def admitido(host, usuario):
     ).exists()
 
 
+def inspeccion_superadmin(request, host):
+    """Autorización de lectura limitada al titular de plataforma y a una casa."""
+    if (settings.MANTENIMIENTO != "cerrado" or request.method not in LECTURA
+            or not request.is_secure() or host != request.get_host() or PASE not in request.COOKIES):
+        return None
+    from .inspeccion import RUTAS
+    try:
+        ruta = resolve(request.path_info)
+    except Resolver404:
+        return None
+    if ruta.view_name not in RUTAS:
+        return None
+    casa = casa_de(host)
+    usuario = inspector(request, casa) if casa else None
+    if not usuario:
+        return None
+    request.user = usuario
+    return casa
+
+
+def _seguridad(request, host):
+    if not request.is_secure() or request.get_host() != host or request.method not in ("GET", "POST"):
+        return False
+    ruta = request.path_info
+    if host != ADMIN:
+        return ruta == CANJE and host.endswith("." + DOMINIO)
+    if ruta == "/cuentas/login/" or (ruta == PANEL and request.method == "GET" and not request.user.is_authenticated):
+        return not request.user.is_authenticated
+    if ruta not in ("/", PANEL, "/cuentas/mfa/", "/cuentas/logout/") or not titular(request.user):
+        return False
+    if ruta == "/cuentas/mfa/":
+        from regiones.mfa import confirmado
+        return not confirmado(request)
+    return ruta != "/" or request.method == "GET"
+
+
 def _permitida(request, host):
+    if settings.MANTENIMIENTO == "cerrado":
+        return _seguridad(request, host)
     if settings.MANTENIMIENTO not in ("verificacion", "piloto"):
         return False
     ruta = request.path_info
@@ -75,6 +117,15 @@ class Mantenimiento:
         if settings.MANTENIMIENTO == "abierto":
             return self.get_response(request)
         host = request.get_host().split(":")[0].lower().rstrip(".")
+        casa_inspeccion = inspeccion_superadmin(request, host)
+        if casa_inspeccion is not None:
+            request.inspeccion_administrativa = True
+            request.casa_host = casa_inspeccion
+            request.organizacion = casa_inspeccion
+            request.membresia = None
+            respuesta = self.get_response(request)
+            respuesta["Cache-Control"] = "private, no-store"
+            return respuesta
         # Solo estas dos vistas exactas prescinden de sesión durante la pausa.
         if request.method in LECTURA:
             if request.path_info == "/salud/":
@@ -86,3 +137,8 @@ class Mantenimiento:
         if not _permitida(request, host):
             return _pausa(request)
         return self.get_response(request)
+
+    def process_view(self, request, view, args, kwargs):
+        if getattr(request, "inspeccion_administrativa", False):
+            from .inspeccion import consultar
+            return consultar(request, request.resolver_match.view_name, kwargs)

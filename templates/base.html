@@ -9,7 +9,8 @@
 <link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/favicon-16.png' %}">
 <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon-180.png' %}">
 {% comment %}Con organización conocida, su propio manifiesto: el ícono instalado abre en su enlace (A-50).{% endcomment %}
-{% if organizacion_activa %}<link rel="manifest" href="{% url 'manifest_organizacion' organizacion_activa.slug %}">
+{% if inspeccion_administrativa %}
+{% elif organizacion_activa %}<link rel="manifest" href="{% url 'manifest_organizacion' organizacion_activa.slug %}">
 {% else %}{% block manifest %}<link rel="manifest" href="{% static 'manifest.json' %}">{% endblock %}{% endif %}
 <meta name="theme-color" content="#1c1b1a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -25,7 +26,12 @@
 <link rel="stylesheet" href="{% static 'css/arca.css' %}">
 {% block extra_head %}{% endblock %}
 </head>
-<body{% if user.is_authenticated %} data-usuario="{{ user.pk }}" data-organizacion="{{ organizacion_activa.pk|default:'' }}"{% endif %}>
+<body{% if user.is_authenticated and not inspeccion_administrativa %} data-usuario="{{ user.pk }}" data-organizacion="{{ organizacion_activa.pk|default:'' }}"{% endif %}>
+
+{% if inspeccion_administrativa %}
+<div class="alert alert-warning text-center rounded-0 mb-0" role="status">Inspección administrativa: acceso de solo lectura. Las operaciones de esta casa permanecen suspendidas</div>
+{% block inspeccion %}{% endblock %}
+{% else %}
 
 {% if user.is_authenticated %}
 <div class="app-shell">
@@ -269,5 +275,6 @@ if ("serviceWorker" in navigator && !navigator.serviceWorker.controller) {
 }
 </script>
 {% block extra_scripts %}{% endblock %}
+{% endif %}
 </body>
 </html>

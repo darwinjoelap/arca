@@ -1,0 +1,30 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inspección administrativa · ARCA</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/arca.css' %}">
+  <script src="{% static 'js/inspeccion.js' %}" defer></script>
+</head>
+<body>
+<main class="container py-5">
+  <h1 class="h3">ARCA · Inspección administrativa</h1>
+  {% if caducada %}
+    <p role="alert">La verificación venció. Cierra la sesión y vuelve a identificarte.</p>
+  {% else %}
+    <p>Acceso de solo lectura durante un máximo de cinco minutos. Las operaciones permanecen suspendidas.</p>
+    <div id="casas" class="list-group" data-canje="{% url 'inspeccion_canje' %}">
+      {% for casa in casas %}
+        <button class="list-group-item list-group-item-action" type="button" data-casa="{{ casa.slug }}">Consultar {{ casa.nombre }}</button>
+      {% empty %}<p>No hay casas vigentes.</p>{% endfor %}
+    </div>
+    <p role="status" class="my-3"></p>
+  {% endif %}
+  <form action="{% url 'logout' %}" method="post">{% csrf_token %}
+    <button class="btn btn-outline-dark">Cerrar sesión y revocar inspecciones</button>
+  </form>
+</main>
+</body></html>

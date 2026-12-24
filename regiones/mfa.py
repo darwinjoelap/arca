@@ -66,7 +66,8 @@ class SegundoFactor:
         if path in ("/cuentas/mfa/", "/cuentas/logout/", "/salud/") or path.startswith("/static/"):
             return self.get_response(request)
         u = request.user
-        if u.is_authenticated and not u.organizacion_cuenta_id and not confirmado(request):
+        if (u.is_authenticated and not u.organizacion_cuenta_id and not confirmado(request)
+                and not getattr(request, "inspeccion_administrativa", False)):
             if Factor.objects.filter(usuario=u).exists() or (
                     (settings.MFA_OBLIGATORIO or settings.MANTENIMIENTO != "abierto")
                     and privilegiado(u) and not u.debe_cambiar_clave):
@@ -107,6 +108,9 @@ def mfa(request):
     if not settings.MFA_KEYS:
         return HttpResponse("Segundo factor sin configurar. Contacte con la administración.", status=503)
     validado = confirmado(request)
+    if settings.MANTENIMIENTO == "cerrado" and (
+            not f or validado or (request.method == "POST" and request.POST.get("accion") != "verificar")):
+        raise PermissionDenied
     if request.method == "GET":
         return presentar(request, reto=bool(f and not validado), activo=bool(f))
     accion = request.POST.get("accion", "")
@@ -137,8 +141,13 @@ def mfa(request):
                 update_session_auth_hash(request, u)
             request.session.cycle_key()
             request.session["segundo_factor"] = [u.pk, u.version_sesion]
+            if (request.is_secure() and request.get_host() == "admin.arcadeo.app"
+                    and u.pk == 1 and u.is_superuser):
+                request.session["mfa_admin_en"] = int(time.time())
             request.mfa_correcto = True
             AccesoTecnico.objects.create(actor_id=u.pk, accion="MFA recuperación" if recuperado else "MFA validado")
+            if settings.MANTENIMIENTO == "cerrado":
+                return redirect("inspeccion_panel")
             return redirect("mfa" if recuperado else "/")
         if accion == "iniciar" and u.check_password(request.POST.get("clave_actual", "")):
             token = llave().encrypt(secrets.token_bytes(20)).decode()

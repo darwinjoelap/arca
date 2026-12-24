@@ -5,11 +5,14 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from core import views as core_views
+from core import pase_inspeccion
 from regiones.mfa import mfa
 from regiones.monitor import postgres
 from regiones.views import asociar, catalogo_local
 
 urlpatterns = [
+    path(pase_inspeccion.PANEL[1:], pase_inspeccion.panel, name="inspeccion_panel"),
+    path(pase_inspeccion.CANJE[1:], pase_inspeccion.intercambio, name="inspeccion_canje"),
     path("cuentas/mfa/", mfa, name="mfa"),
     path("salud/postgresql/", postgres, name="postgres"),
     path("organizacion/catalogo/", catalogo_local),
