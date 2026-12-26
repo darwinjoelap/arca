@@ -37,6 +37,10 @@ class ConsolaTests(TestCase):
     def test_alta(self):
         r = self.client.post(self.url, self.alta, **CENTRO)
         self.assertContains(r, "https://nueva.arcadeo.app/")
+        self.assertContains(r, "Hola, Responsable.")
+        self.assertContains(r, "Cargo o tipo: Director")
+        self.assertContains(r, "Casa: Nueva")
+        self.assertContains(r, "Copiar datos de acceso")
         self.assertIn("no-store", r["Cache-Control"])
         casa = Organizacion.objects.get(slug="nueva")
         self.assertEqual(casa.region, self.r)

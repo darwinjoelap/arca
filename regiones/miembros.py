@@ -209,7 +209,8 @@ def miembros(request, region_id):
                         return render(request, "regiones/traslado_miembro.html", dict(
                             region=region, caps=caps, casas=casas, registrado=True))
                     return render(request, "regiones/acceso_casa.html", dict(usuario=nuevo.user.username,
-                        clave=clave, enlace=f"https://{destino.slug}.arcadeo.app/", volver=request.path))
+                        nombre=nuevo.nombre, cargo=nuevo.rol_visible, casa_nombre=destino.nombre,
+                        clave=clave, enlace=f"https://{destino.slug}.arcadeo.app/{destino.slug}/", volver=request.path))
         except (ValueError, OverflowError, IntegrityError, ValidationError) as exc:
             ctx["error"] = " ".join(exc.messages) if isinstance(exc, ValidationError) else "Revise las casas y la identidad de destino."
     return render(request, "regiones/traslado_miembro.html", ctx)

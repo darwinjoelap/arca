@@ -329,6 +329,9 @@ def equipo(request, region, recurso, pk, datos):
             if not clave:
                 return redirect(f"/regional/{region.pk}/{recurso}/?guardado=1")
             return render(request, "regiones/clave_equipo.html", dict(region=region, recurso=recurso,
+                          nombre=obj.usuario.first_name or obj.usuario.username,
+                          cargo=region.titulo_responsable if obj.responsable else obj.tipo.nombre,
+                          region_nombre=region.nombre, enlace="https://arcadeo.app/",
                           caps=caps, clave=clave, usuario=obj.usuario.username))
         except (ValidationError, IntegrityError) as exc:
             error = (" ".join(exc.messages) if isinstance(exc, ValidationError) and not hasattr(exc, "error_dict")

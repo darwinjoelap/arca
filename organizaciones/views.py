@@ -210,7 +210,9 @@ def _credenciales(request, membresia, clave, titulo):
     existe en esta respuesta."""
     respuesta = render(request, "organizaciones/credenciales.html", {
         "titulo": titulo, "nombre": membresia.nombre, "usuario": membresia.user.username, "clave": clave,
-        "enlace": request.build_absolute_uri(f"/{request.organizacion.slug}/"), "volver": reverse_lazy("organizaciones:miembro_lista"),
+        "cargo": membresia.rol_visible, "casa_nombre": request.organizacion.nombre,
+        "enlace": f"https://{request.organizacion.slug}.arcadeo.app/{request.organizacion.slug}/",
+        "volver": reverse_lazy("organizaciones:miembro_lista"),
         "volver_texto": "Miembros",
     })
     respuesta["Cache-Control"] = "no-store"

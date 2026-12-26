@@ -1,5 +1,15 @@
 # Estado del proyecto
 
+## Estabilización · Compartir datos de acceso
+
+Cambio local sobre `ef55244`. Las altas de Dirección, titulares, equipo regional y miembros con acceso usan la misma confirmación. También se reutiliza al emitir una nueva clave temporal. La ficha muestra el nombre registrado, usuario, cargo, casa o región y enlace. Las casas usan su propio subdominio y ruta de entrada. Los usuarios regionales entran por el dominio raíz.
+
+**Compartir por WhatsApp** abre el selector con el mensaje preparado. Comprobar el destinatario antes de enviarlo. **Copiar datos de acceso** toma el mismo mensaje. Ambos incluyen datos identificativos, por lo que deben compartirse solo con su destinatario. La contraseña temporal se muestra por separado y tiene su propio botón de copia. Entregarla por otro canal seguro y evitar conservarla en el portapapeles. No cambian MFA, permisos ni el cambio de contraseña obligatorio.
+
+Chrome local con datos sintéticos, apertura de WhatsApp y portapapeles simulados a 1280, 390 y 360 px. Pendiente comprobar en Android e iPhone físicos la apertura del selector, cancelación sin envío, copias separadas y acceso correcto. Mantener la validación remota del SHA como requisito previo al despliegue.
+
+Validación local del flujo de CI en PostgreSQL 18.6 desechable. Pasaron las 472 pruebas, incluidas las comprobaciones ampliadas de alta local, de casa y de titular. Sin migraciones nuevas. `pip check`, comprobación Django y migraciones correctas. Persisten las advertencias HSTS de subdominios y precarga en la configuración de despliegue local.
+
 ## Inspección administrativa entre dominios · cierre local
 
 Implementación completada en `feature/arcadeo-launch` sobre `8989ebb62d123bf69e65230a8596fa8115ae7fae`. En modo cerrado, solo el superusuario activo de plataforma ID 1 con MFA vigente puede iniciar la [inspección de una casa](MANTENIMIENTO.md). El código se consume una sola vez en un máximo de 60 segundos. Cada pase de lectura dura hasta cinco minutos y se revoca al cerrar la sesión central. Sin migraciones nuevas.

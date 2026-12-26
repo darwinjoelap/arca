@@ -226,6 +226,14 @@ class MiembrosTests(DosOrganizacionesMixin, TestCase):
         })
         clave = r.context["clave"]
         self.assertRegex(clave, r"^Arca-[A-Za-z2-9]{10}$")
+        mensaje = r.content.decode().split('readonly>')[1].split('</textarea>')[0]
+        self.assertIn("Carla Pérez", mensaje)
+        self.assertIn(f"https://{self.org_a.slug}.arcadeo.app/{self.org_a.slug}/", mensaje)
+        self.assertIn("Usuario: carla", mensaje)
+        self.assertNotIn(clave, mensaje)
+        self.assertContains(r, clave, count=1)
+        self.assertContains(r, "Compartir por WhatsApp")
+        self.assertContains(r, "Copiar contraseña temporal")
         self.assertContains(r, clave)
         self.assertEqual(r["Cache-Control"], "no-store")
         carla = Usuario.objects.get(username="carla")

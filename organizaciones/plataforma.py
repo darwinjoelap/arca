@@ -45,7 +45,8 @@ def _enlace(request, organizacion):
 def _credenciales(request, organizacion, membresia, clave, titulo):
     respuesta = render(request, "organizaciones/credenciales.html", {
         "titulo": titulo, "nombre": membresia.nombre, "usuario": membresia.user.username, "clave": clave,
-        "organizacion_nombre": organizacion.nombre, "enlace": _enlace(request, organizacion),
+        "casa_nombre": organizacion.nombre, "cargo": membresia.rol_visible,
+        "enlace": f"https://{organizacion.slug}.arcadeo.app/{organizacion.slug}/",
         "volver": reverse("plataforma:editar", args=[organizacion.pk]), "volver_texto": organizacion.nombre,
     })
     respuesta["Cache-Control"] = "no-store"

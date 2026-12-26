@@ -162,7 +162,8 @@ def ejecutar(request, region_id, casa_id, accion):
             casa.save(update_fields=["suspendida_region"])
         elif accion == "relevo":
             clave = clave_temporal()
-            usuario = relevo(casa, validar(Identidad(datos)), clave).user.username
+            m = relevo(casa, validar(Identidad(datos)), clave)
+            usuario = m.user.username
         elif accion == "restablecer":
             m = casa.membresias.select_for_update(of=("self",)).filter(es_dueno=True, activa=True).first()
             if not m or not m.user or not usuario_es_exclusivo(m.user, casa) or not m.user.is_active:
@@ -174,7 +175,10 @@ def ejecutar(request, region_id, casa_id, accion):
         auditar(actor, casa, accion)
     if clave:
         return render(request, "regiones/acceso_casa.html", dict(usuario=usuario, clave=clave,
-            enlace=f"https://{casa.slug}.arcadeo.app/" if casa else "https://arcadeo.app/",
+            nombre=m.nombre if casa else datos.get("nombre") or usuario,
+            cargo=m.rol_visible if casa else r.titulo_responsable,
+            casa_nombre=casa.nombre if casa else None, region_nombre=None if casa else r.nombre,
+            enlace=f"https://{casa.slug}.arcadeo.app/{casa.slug}/" if casa else "https://arcadeo.app/",
             volver=ruta(region_id), recurso="administracion"))
     return redirect(ruta(region_id, casa.pk))
 

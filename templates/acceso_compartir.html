@@ -1,0 +1,25 @@
+{% load static %}
+<section data-acceso class="my-3">
+  <label for="mensaje-acceso" class="form-label fw-semibold">Datos de acceso</label>
+  <textarea id="mensaje-acceso" class="form-control mb-3" rows="8" readonly>Hola, {{ nombre }}. Te damos la bienvenida a ARCA.
+
+{% if casa_nombre %}Casa: {{ casa_nombre }}{% else %}Región: {{ region_nombre }}{% endif %}
+Cargo o tipo: {{ cargo }}
+Usuario: {{ usuario }}
+Acceso: {{ enlace }}
+{% if clave %}
+Recibirás tu contraseña temporal por separado. Cámbiala al iniciar sesión.{% endif %}</textarea>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-dark" type="button" data-whatsapp><i class="bi bi-whatsapp"></i> Compartir por WhatsApp</button>
+    <button class="btn btn-outline-secondary" type="button" data-copiar="mensaje-acceso">Copiar datos de acceso</button>
+  </div>
+  {% if clave %}
+  <div class="border-top mt-3 pt-3">
+    <p class="small mb-2">La contraseña temporal solo se muestra aquí. Entrégala por otro canal seguro.</p>
+    <code class="fs-5 d-block mb-2" id="clave-temporal">{{ clave }}</code>
+    <button class="btn btn-outline-secondary" type="button" data-copiar="clave-temporal">Copiar contraseña temporal</button>
+  </div>
+  {% endif %}
+  <div role="status" class="small mt-2"></div>
+</section>
+<script defer src="{% static 'js/acceso-compartir.js' %}"></script>
