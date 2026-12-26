@@ -7,6 +7,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from finanzas.models import Movimiento
+from cambio.bcv import referencias
 from finanzas.services import resumen_saldos, tasa_vigente, totales_periodo, totales_por_caja
 from organizaciones.models import Ejercicio, Membresia, Organizacion
 
@@ -61,6 +62,8 @@ def inicio(request):
         "ejercicio_activo": Ejercicio.objects.filter(organizacion=organizacion, activo=True).first(),
         "tasa": tasa,
         "tasa_exacta": tasa_exacta,
+        "referencias_bcv": referencias(hoy),
+        "fecha_bcv": hoy,
         "total_miembros": Membresia.objects.filter(organizacion=organizacion, activa=True).count(),
         "ve_saldos": ve_saldos,
         "moneda_inicial": organizacion.moneda_base,

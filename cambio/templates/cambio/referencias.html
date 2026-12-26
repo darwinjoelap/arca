@@ -1,0 +1,13 @@
+<div class="card card-arca px-3 py-2 mb-3 small">
+  <div class="d-flex flex-wrap align-items-center gap-2 column-gap-4">
+    <strong>BCV · Bs. por unidad</strong>
+    {% for moneda, referencia in referencias_bcv %}
+      <span><strong>{{ moneda }}{% if moneda == "EUR" %} referencial{% endif %}</strong>
+      {% if referencia %}
+        {% if referencia.fecha > fecha_bcv %}<span class="badge text-bg-secondary">Próxima · no vigente</span>{% endif %}
+        {{ referencia.valor|floatformat:4 }} · {{ referencia.fecha|date:"d/m/Y" }}
+        {% if referencia.fecha < fecha_bcv %}<span class="badge text-bg-warning">Sin tasa de hoy</span>{% endif %}
+      {% else %}Sin dato vigente{% endif %}</span>
+    {% endfor %}
+  </div>
+</div>

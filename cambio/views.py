@@ -1,5 +1,7 @@
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.shortcuts import redirect
+from django.utils import timezone
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, ListView, UpdateView
@@ -10,7 +12,7 @@ from core.models import RegistroAuditoria
 
 from . import bcv
 from .forms import TasaCambioForm
-from .models import TasaCambio
+from .models import ReferenciaEuro, TasaCambio
 
 # La tasa es global (sirve a todas las organizaciones), así que solo la
 # administra el superadmin. Los eventos van a la bitácora sin organización.
@@ -24,6 +26,14 @@ class TasaCambioListView(SoloSuperusuarioMixin, ListView):
     template_name = "cambio/tasa_lista.html"
     context_object_name = "tasas"
     paginate_by = 30
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        hoy = timezone.localdate()
+        ctx.update(fecha_bcv=hoy, referencias_bcv=bcv.referencias(hoy),
+                   euros=Paginator(ReferenciaEuro.objects.order_by("-fecha"), 30).get_page(
+                       self.request.GET.get("eur")))
+        return ctx
 
 
 class TasaCambioCreateView(SoloSuperusuarioMixin, CreateView):

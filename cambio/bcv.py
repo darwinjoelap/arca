@@ -13,6 +13,7 @@ raíces de certifi más ese intermedio. Nunca se agregan raíces descargadas.
 
 import logging
 import os
+import re
 import ssl
 import tempfile
 import warnings
@@ -20,9 +21,10 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlparse
 
+from django.db import transaction
 from django.utils import timezone
 
-from .models import TasaCambio
+from .models import ReferenciaEuro, TasaCambio
 
 log = logging.getLogger("arca.cambio")
 URL_BCV = "https://www.bcv.org.ve/"
@@ -40,18 +42,29 @@ def leer_tasa_html(html):
     from bs4 import BeautifulSoup
 
     sopa = BeautifulSoup(html, "html.parser")
-    bloque = sopa.find(id="dolar")
+    valor = _valor(sopa, "dolar")
+    return valor, _fecha(sopa)
+
+
+def _valor(sopa, moneda):
+    bloque = sopa.find(id=moneda)
     fuerte = bloque.find("strong") if bloque else None
     if not fuerte:
-        raise ErrorBCV("No se encontró el bloque del dólar en la página del BCV.")
-    texto = fuerte.get_text(strip=True).replace(".", "").replace(",", ".")
+        raise ErrorBCV(f"No se encontró el bloque {moneda} en la página del BCV.")
+    texto = fuerte.get_text(strip=True)
+    if moneda == "euro" and not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]+)?", texto):
+        raise ErrorBCV("Formato EUR no reconocido.")
+    texto = texto.replace(".", "").replace(",", ".")
     try:
         valor = Decimal(texto).quantize(Decimal("0.0001"))
     except InvalidOperation:
         raise ErrorBCV(f"El valor de la tasa no es un número: {texto!r}")
-    if valor <= 0:
+    if not valor.is_finite() or valor <= 0:
         raise ErrorBCV("La tasa debe ser mayor que cero.")
+    return valor
 
+
+def _fecha(sopa):
     fecha = None
     marca = sopa.find(class_="date-display-single")
     if marca is not None and marca.get("content"):
@@ -59,7 +72,7 @@ def leer_tasa_html(html):
             fecha = date.fromisoformat(marca["content"][:10])
         except ValueError:
             fecha = None
-    return valor, fecha
+    return fecha
 
 
 # --- Certificado incompleto del BCV ------------------------------------------
@@ -191,8 +204,44 @@ def registrar(valor, fecha=None, usuario=None):
     return tasa, "corregida"
 
 
+@transaction.atomic
+def _guardar_euro(sopa, fecha):
+    if not fecha:
+        raise ErrorBCV("EUR sin fecha valor.")
+    valor = _valor(sopa, "euro")
+    anterior = ReferenciaEuro.objects.filter(fecha__lt=fecha).order_by("-fecha").first()
+    if anterior and abs(valor - anterior.valor) / anterior.valor > SALTO_MAXIMO:
+        raise ErrorBCV("Variación de EUR fuera de rango.")
+    referencia, creada = ReferenciaEuro.objects.select_for_update().get_or_create(
+        fecha=fecha, defaults={"valor": valor})
+    if not creada and referencia.valor != valor:
+        if abs(valor - referencia.valor) / referencia.valor > SALTO_MAXIMO:
+            raise ErrorBCV("Corrección de EUR fuera de rango.")
+        referencia.valor = valor
+        referencia.save(update_fields=["valor", "actualizada_en"])
+
+
+def referencias(hoy):
+    """Panel informativo. Sin EUR aplicable se etiqueta el primer anuncio futuro."""
+    usd = TasaCambio.objects.filter(organizacion__isnull=True, fuente=TasaCambio.Fuente.BCV,
+                                     fecha__lte=hoy).order_by("-fecha").first()
+    eur = ReferenciaEuro.objects.filter(fecha__lte=hoy).order_by("-fecha").first()
+    if eur is None:
+        eur = ReferenciaEuro.objects.filter(fecha__gt=hoy).order_by("fecha").first()
+    return [("USD", usd), ("EUR", eur)]
+
+
 def actualizar(usuario=None):
     """Consulta el BCV y guarda la tasa. Devuelve (tasa, estado) o lanza
     ErrorBCV / un error de red."""
-    valor, fecha = leer_tasa_html(descargar())
-    return registrar(valor, fecha, usuario)
+    from bs4 import BeautifulSoup
+
+    sopa = BeautifulSoup(descargar(), "html.parser")
+    fecha = _fecha(sopa)
+    resultado = registrar(_valor(sopa, "dolar"), fecha, usuario)
+    try:
+        _guardar_euro(sopa, fecha)
+    except Exception as exc:
+        # La transacción de EUR es independiente, incluso ante errores de BD.
+        log.warning("Referencia EUR no actualizada (%s).", type(exc).__name__)
+    return resultado

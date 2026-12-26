@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load crispy_forms_tags static %}
+{% block extra_scripts %}{{ block.super }}{% include "registration/ojo.html" %}{% endblock %}
 
 {% block titulo %}Iniciar sesión — {% if organizacion_marca %}{{ organizacion_marca.nombre }}{% else %}Arca{% endif %}{% endblock %}
 

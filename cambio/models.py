@@ -3,6 +3,15 @@ from django.db import models, transaction
 from simple_history.models import HistoricalRecords
 
 
+class ReferenciaEuro(models.Model):
+    """Referencia diaria del BCV, sin relaciones con el libro ni conversiones."""
+
+    fecha = models.DateField(unique=True)
+    valor = models.DecimalField(max_digits=18, decimal_places=4)
+    actualizada_en = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
+
+
 class TasaCambio(models.Model):
     """Tasa de cambio Bs./USD de un día y una fuente.
 

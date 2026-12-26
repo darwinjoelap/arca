@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from .models import TasaCambio
+from .models import ReferenciaEuro, TasaCambio
 from .services import SinTasaError, convertir, formatear, obtener_tasa
 
 User = get_user_model()
@@ -118,6 +118,54 @@ HTML_BCV = """
 
 
 class TasaBCVTests(TestCase):
+    def test_euro_aislado_vigencia_y_correccion(self):
+        with mock.patch.object(bcv, "descargar", return_value=HTML_BCV) as descarga:
+            usd, _ = bcv.actualizar()
+            descarga.assert_called_once_with()
+            bcv.actualizar()
+            self.assertEqual(ReferenciaEuro.history.count(), 1)
+            descarga.return_value = HTML_BCV.replace("612,1045", "615,1144")
+            bcv.actualizar()
+        eur = ReferenciaEuro.objects.get()
+        self.assertEqual((eur.fecha, eur.valor), (usd.fecha, Decimal("615.1144")))
+        self.assertEqual(eur.history.count(), 2)
+        self.assertEqual(TasaCambio.history.count(), 1)
+        self.assertEqual(dict(bcv.referencias(usd.fecha)), {"USD": usd, "EUR": eur})
+        from django.template.loader import render_to_string
+        ayer = date(2026, 10, 7)
+        self.assertIn("Próxima · no vigente", render_to_string(
+            "cambio/referencias.html", {"fecha_bcv": ayer, "referencias_bcv": bcv.referencias(ayer)}))
+        with self.assertRaises(SinTasaError):
+            obtener_tasa(ayer)
+        self.assertEqual(obtener_tasa(usd.fecha), (usd, True))
+        with self.assertRaises(ValueError):
+            convertir(1, "EUR", eur.valor)
+
+    def test_euro_invalido_o_ausente_no_bloquea_usd(self):
+        for texto in ("n/d", "0", "-3", "NaN", "12.34", ""):
+            with self.subTest(texto=texto), mock.patch.object(
+                    bcv, "descargar", return_value=HTML_BCV.replace("612,10450000", texto)):
+                self.assertEqual(bcv.actualizar()[0].valor, Decimal("1536.8156"))
+        with mock.patch.object(bcv, "descargar", return_value=HTML_BCV.replace('id="euro"', 'id="otro"')):
+            bcv.actualizar()
+        self.assertFalse(ReferenciaEuro.objects.exists())
+
+    def test_euro_sin_fecha_o_salto_conserva_anterior(self):
+        from django.template.loader import render_to_string
+
+        with mock.patch.object(bcv, "descargar", return_value=HTML_BCV) as consulta:
+            bcv.actualizar()
+            consulta.return_value = HTML_BCV.replace("date-display-single", "sin-fecha")
+            bcv.actualizar()
+            consulta.return_value = HTML_BCV.replace("2026-10-08", "2026-10-09").replace("612,1045", "1,0000")
+            bcv.actualizar()
+        hoy = date(2026, 10, 9)
+        self.assertEqual(ReferenciaEuro.objects.count(), 1)
+        self.assertEqual(obtener_tasa(hoy)[0].fecha, hoy)
+        html = render_to_string("cambio/referencias.html", {"fecha_bcv": hoy, "referencias_bcv": bcv.referencias(hoy)})
+        self.assertIn("EUR referencial", html)
+        self.assertEqual(html.count("Sin tasa de hoy"), 1)
+
     def test_lee_valor_y_fecha_valor(self):
         valor, fecha = bcv.leer_tasa_html(HTML_BCV)
         self.assertEqual(valor, Decimal("1536.8156"))

@@ -16,6 +16,7 @@
   {% endif %}
 </div>
 
+{% include "cambio/referencias.html" %}
 {% if por_aprobar %}
 <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
   <span><i class="bi bi-hourglass-split"></i> {{ por_aprobar }} egreso{{ por_aprobar|pluralize }} por aprobar.</span>
