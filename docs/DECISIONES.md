@@ -385,3 +385,11 @@ Solo el titular puede administrar cargos y accesos delegados en su región. Los 
 **A-91 — Ejecución y moneda.** Conservar la entrega al cierre. Las justificaciones y reclasificaciones no mueven caja. Contabilizar un reintegro comprobado una sola vez en el ejercicio abierto, separado de ingresos ordinarios. Exponer los ajustes aparte del presupuesto ordinario y conciliar los efectos de saldo. Conservar los equivalentes históricos proporcionales. Aplicar la tasa de A-47 de la fecha efectiva al dinero recibido. Separar la diferencia cambiaria sin revalorizar históricos.
 
 **A-92 — Casos especiales.** El exceso requiere justificación y autorización específica, también en el abierto. Rectificar con otro ajuste vinculado sin borrar el aprobado. Conservar el historial de las cuentas personales y sus permisos propios. Mantener protegidos los casos que necesiten reglas adicionales, incluyendo la devolución de un reintegro efectivo y la instrumentación del desembolso por exceso.
+
+## Día 7E.5 · Preparación del lanzamiento
+
+**A-93 — Excepción temporal de Pillow.** Aceptación condicionada al alcance revisado de 13.0.0. Mantener mitigaciones, vigilancia diaria y validación de la corrección compatible. Revaluar cualquier cambio de rutas o dependencias. Evidencia y límites en [7E.5](DIA_7E_5.md).
+
+**A-94 — DNS y HTTPS.** Cloudflare solo como DNS de ARCA y terminación HTTPS directa en Railway. Mantener la configuración TLS general de la zona y los registros ajenos. Altas y publicación sujetas a autorización de intervención.
+
+**A-95 — Transición conservadora.** Aprobado el alcance de vincular Arenales a Venezuela según A-85 y A-87 a A-89. Conservar Director, accesos, miembros, cuentas, pendientes e históricos. No otorgar cargos ni credenciales. El propietario registra posteriormente al titular regional. La ejecución en producción y el corte requieren autorización independiente.

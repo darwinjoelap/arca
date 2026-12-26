@@ -6,9 +6,80 @@ Implementación completada en `feature/arcadeo-launch` sobre `8989ebb62d123bf69e
 
 La última ejecución local en PostgreSQL 18.6 aislado terminó con **472 pruebas aprobadas y 0 fallidas**, incluidas las 24 específicas de mantenimiento e inspección. Chrome 159 local completó el recorrido HTTPS con TOTP y casas ficticias. Se verificaron cookies separadas, consulta del libro, bloqueo de sincronización y revocación central. Las consultas conservaron saldos, movimientos y membresías. Solo se registraron accesos técnicos.
 
-**Próximo paso**. Solicitar autorización para validar el acceso en infraestructura real. La inspección todavía no se ha desplegado ni probado en Railway. El mantenimiento de producción se conservó cerrado y Trinitarias permanece sin modificaciones. Antes del ensayo, confirmar que el ID 1 ya tiene un factor inscrito y recuperación disponible. La configuración de la clave de cifrado por sí sola no acredita la inscripción. Comprobar el acceso restringido, el aislamiento y la revocación sin abrir las operaciones ordinarias. La reapertura requiere confirmación independiente del propietario.
+### Continuación · 26 de diciembre de 2026
 
-## Día 7E.2 · Punto de continuación
+Candidato funcional `86aa973935a306342506ddb720e7a915f21b4e57`. La preparación documental no cambia la aplicación. La publicación de la rama y el CI del SHA resultante son independientes de la integración y del despliegue. Comprobar el resultado en Actions para el SHA exacto.
+
+**Estado observado en lectura.** Web y tareas mantienen la versión `8989ebb`. Web está en `verificacion` y tareas en `cerrado`. Las casas siguen en pausa. La verificación administrativa de plataforma y la inspección temporal de casas son modos distintos. El candidato solo admite esta última en `cerrado`. Sin prueba real de inspección en Railway.
+
+**Próximo paso**. Seguir el [procedimiento de inspección](PLAN_LANZAMIENTO.md#validacion-inspeccion) con autorización expresa. Confirmar la inscripción MFA y la recuperación del ID 1 antes de cualquier cambio de modo. Mantener la pausa, las colas pendientes y el acceso anterior. No intervenir Trinitarias ni homologar Arenales. La reapertura requiere una decisión independiente.
+
+Los apartados que siguen son antecedentes fechados. No reutilizar sus autorizaciones ni sus configuraciones como estado actual.
+
+## Día 7E.7 · Lanzamiento controlado en pausa restringida · 24 de diciembre de 2026
+
+El propietario autorizó integrar y desplegar el candidato `8989ebb62d123bf69e65230a8596fa8115ae7fae`. El avance directo dejó `main`, `origin/main` y `feature/arcadeo-launch` en ese mismo SHA. CI remoto de `main`, [ejecución 51504764835](https://github.com/darwinjoelap/arca/actions/runs/51504764835), finalizó correctamente con **457 pruebas aprobadas**. GitHub Actions de validación no desplegó servicios. Railway se controló manualmente para mantener el acceso cerrado.
+
+### Estado al cierre del 24 de diciembre
+
+- En el corte, web y tareas ejecutaban el mismo candidato. PostgreSQL permaneció en línea.
+
+- `ARCA_MANTENIMIENTO=cerrado` sigue configurado en web y tareas. Salud, comprobación de PostgreSQL en admin y recursos estáticos responden según lo verificado. Las rutas de navegación, acceso, casa, cuentas personales y sincronización permanecen bloqueadas con 503 y `Retry-After: 120`, también desde el dominio Railway anterior.
+- Ambos disparadores automáticos de Railway, web y tareas, permanecen desactivados durante la ventana. Los servicios anteriores fueron sustituidos por los despliegues del candidato. Hay un cambio local de configuración pendiente de documentar en Railway para poder restaurar los disparadores luego de la reapertura autorizada.
+- Se verificaron 17 migraciones durante el arranque. El respaldo cifrado del corte fue descifrado por Pinentry y restaurado en PostgreSQL 18 aislado. El ensayo local completó las mismas migraciones y la simulación de vinculación conservadora de Arenales. Los datos de producción posteriores al arranque coinciden con el resultado migrado para usuarios, membresías, libros institucional y personal, presupuestos e inventario. Solo difiere el historial técnico de `django_migrations` por la ejecución real.
+- PITR estaba activo. La comprobación de configuración de MFA no acredita la inscripción del operador ni la custodia de los mecanismos de recuperación.
+
+- Los cuatro registros DNS se importaron en Cloudflare como DNS-only. Railway verificó la titularidad de `arcadeo.app` y `*.arcadeo.app`; `admin.arcadeo.app`, `arenales.arcadeo.app` y un subdominio de prueba respondieron por HTTPS con certificado válido. La última observación disponible de la raíz mostró su certificado válido. No se completó la prueba funcional de administración ni se abrió la aplicación.
+
+Se mantuvo la pausa. El acta y el respaldo cifrado del corte se custodian fuera del repositorio. Quedaron pendientes la validación de acceso restringido, la homologación, el piloto físico y la autorización de reapertura.
+
+## Cierre del 23 de diciembre de 2026 · Esperar una nueva ventana
+
+El propietario autorizó PITR junto con las copias automáticas de volumen diarias, semanales y mensuales y aceptó su facturación incremental adicional. La autorización incluye la restauración independiente y la retirada del clon temporal tras identificarlo y verificarlo. **No iniciar otra interrupción hoy.** La próxima jornada debe comenzar con la confirmación de la nueva ventana y de la sincronización de todos los dispositivos. No hace falta volver a solicitar la aprobación económica si se conserva el alcance autorizado.
+
+Se restableció la versión anterior y se concilió la restauración aislada del corte. PITR y el clon seguían pendientes en ese momento. Se registraron los dominios sin publicar DNS y se conservó el dominio anterior.
+
+Continuar con el [procedimiento de la próxima jornada](DIA_7E_6.md#proxima-ventana). Conservar el candidato `8989ebb62d123bf69e65230a8596fa8115ae7fae` sin integrar ni desplegar. DNS y homologación de Arenales requieren autorización independiente.
+
+## Día 7E.6 · Candidato publicado, intervención pendiente
+
+Continuar desde [el acta de 7E.6](DIA_7E_6.md). El SHA `8989ebb62d123bf69e65230a8596fa8115ae7fae` está publicado exclusivamente en feature/arcadeo-launch, con [457 pruebas en CI](https://github.com/darwinjoelap/arca/actions/runs/51353638204) y 457 locales en PostgreSQL 18. Sin migraciones nuevas. Main sigue en bd0a102. La [barrera de mantenimiento](MANTENIMIENTO.md) se ensayó en local y aún no se encuentra en el servicio vigente.
+
+Siguiente decisión del propietario: autorizar por separado la protección PITR de la base existente con costo, pausa, respaldo recuperable, reinicio y un clon temporal, y las dos altas de Railway para obtener los registros DNS. Confirmar hora, colas de todas las casas y custodia de la frase mediante Pinentry. Para esa intervención mantener la versión vigente y detener los escritores mediante infraestructura. PITR sigue apagado. Sin intervención de producción, publicación DNS, integración, despliegue del candidato ni homologación.
+
+## Cierre de 7E.5 · Próxima jornada
+
+Jornada cerrada el 22 de diciembre de 2026. Conservar `feature/arcadeo-launch` en `9145457dfaef3a81735c78a78f765e798ba56533`, con 448 pruebas aprobadas en CI. La [documentación de 7E.5](DIA_7E_5.md) queda guardada localmente, fuera del candidato.
+
+**Primer paso al retomar.** Solicitar y esperar la autorización expresa del propietario para preparar la infraestructura. Debe cubrir la activación de PITR con sus costos y reinicio controlado, el ensayo de recuperación independiente, el alta de la raíz y el comodín en Railway para obtener los valores DNS y la preparación y ensayo del mantenimiento restringido en todos los orígenes, incluido el dominio anterior.
+
+PITR sigue desactivado y la barrera de acceso restringido sigue sin ensayarse. Presentar los resultados y los registros DNS exactos antes de solicitar la segunda autorización para el corte. La publicación DNS, la integración en main, el despliegue del candidato, las migraciones de producción, la homologación real de Arenales y la reapertura quedan fuera de la primera autorización.
+
+## Día 7E.5 · Preparación previa a la intervención
+
+Consultar el [acta de 7E.5](DIA_7E_5.md) y A-93 a A-95. El candidato 9145457 y main bd0a102 coinciden con sus referencias remotas. CI de referencia de 448 pruebas. No se repitió la suite. Comprobación dirigida de Pillow satisfactoria bajo la excepción condicionada.
+
+Railway Pro, PostgreSQL 18.7 compatible con PITR pero desactivado. Sin respaldo periódico de volumen. Último artefacto visible de Actions del 22 de diciembre de 2026 a las 15:04 UTC. Web solo tiene el dominio anterior. La aprobación de DNS directo y homologación conservadora es funcional. Faltan autorización de infraestructura, valores DNS emitidos, recuperación posterior acreditada, ensayo de mantenimiento y piloto restringido, dispositivos, MFA y evidencia de corte. Ninguna intervención ejecutada.
+
+## Día 7E.4 · Preparación local pendiente de autorización
+
+El candidato y su CI se conservan. El [procedimiento de 7E.4](DIA_7E_4.md) registra recuperación selectiva en PostgreSQL 18.6 aislado con dos casas ficticias, movimientos posteriores y un ajuste firmado. Coincidieron las 50 tablas y 325 filas. El reintento insertó cero filas. En otro clúster se simuló y revirtió la vinculación conservadora de Arenales a Venezuela sobre la copia cifrada de 7A. Se confirmó la reversión. No hubo homologación real.
+
+Continuar únicamente con decisiones del propietario y autorizaciones de la lista de 7E.4. Pillow 13.0.0 sigue pendiente. Se propone Cloudflare solo DNS con HTTPS directo de Railway, sujeto a aprobación. Faltan controles del corte, protección de operaciones posteriores, infraestructura, MFA y piloto físico. Sin cambios en producción.
+
+## Día 7E.3 · Rama publicada y CI remoto aprobado
+
+El 22 de diciembre de 2026 se comprobó `feature/arcadeo-launch` en `9145457dfaef3a81735c78a78f765e798ba56533`. La última referencia local es de 448 pruebas de 7E.2. No se repitió la suite local. Antes del envío GitHub solo mostraba `main` en `bd0a102e79d3652aafd6e714725973d093c13909`, igual a la rama principal local. El candidato tiene 13 commits y 196 archivos de diferencia. En los objetos nuevos y las 45 capturas de prueba no se detectaron secretos reales, copias de datos, informes privados ni correspondencias con las fichas nominales de control.
+
+Railway mostró únicamente producción, con dos disparadores de `darwinjoelap/arca`, ambos en `main` para web y tareas. PostgreSQL no seguía una rama. Previsualizaciones por PR desactivadas, sin cambios preparados, webhooks ni automatizaciones visibles. Los dos nombres de entorno de GitHub corresponden al mismo proyecto de Railway. El anterior figura inactivo. Los despliegues de los tres servicios mantuvieron sus identificadores y estado SUCCESS. GitHub no mostró webhooks de repositorio, PR abiertos ni flujos remotos de despliegue. El respaldo sigue programado o manual.
+
+El propietario comprobó en la configuración del repositorio que Railway App era la única aplicación instalada. Se volvieron a verificar los disparadores, el origen y las ramas. Se creó únicamente `feature/arcadeo-launch` en GitHub, con el SHA indicado, sin forzar, sin etiquetas y sin PR. Se comprobaron ambas referencias remotas y la ausencia de despliegues del candidato. Al terminar el CI se conservaron los identificadores de despliegue de los tres servicios y el SHA de producción.
+
+[GitHub Actions · ejecución 51226688215](https://github.com/darwinjoelap/arca/actions/runs/51226688215) terminó con éxito al primer intento para ese mismo SHA. Se usó PostgreSQL 18. Pasaron instalación, pip check, comprobaciones de Django, coherencia de modelos, migraciones desde cero y **448 pruebas en 62,600 segundos**. Persisten los avisos HSTS W005 y W021. La compilación de Python y collectstatic se verificaron por separado en una copia temporal del commit, con 191 archivos copiados, 547 procesados y manifiesto generado. El flujo remoto no ejecuta pip-audit. Permanece abierto el aviso de Pillow registrado en el plan.
+
+Continuar con el [plan operativo](PLAN_LANZAMIENTO.md). Las evidencias privadas se conservan fuera de Git. No se autorizó integrar en main ni desplegar. No hubo cambios de infraestructura, DNS, datos reales ni homologación.
+
+## Día 7E.2 · Antecedentes
 
 Rama `feature/arcadeo-launch`, commit local «ARCA · Día 7E.2 · Autorización local y conciliación de ajustes de cierre», hijo de `d63dc9817bbf6d4582b203b10a29ad1ac63c89f6`. Rigen A-90 a A-92. Aprobación activa en el candidato local, con firma individual o doble según cargo. Consultar [ajustes de cierre](AJUSTES_CIERRE.md) antes de intervenir. No se publicó ni se alteró producción, la infraestructura o la homologación.
 

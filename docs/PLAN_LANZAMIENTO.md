@@ -2,6 +2,50 @@
 
 Seguimiento iniciado el 17 de diciembre de 2026. Cada casilla describe un resultado verificable. Los cambios de producción requieren autorización expresa.
 
+<a id="validacion-inspeccion"></a>
+## Validación controlada de inspección administrativa
+
+1. **Publicación de la rama.** Exigir CI correcto para el SHA exacto y comprobar que solo añade documentación y el ensayo sintético sobre `86aa973`. Confirmar que web y tareas no se desplegaron. Las listas de jornadas anteriores son históricas.
+2. **Antes de integrar o desplegar.** Obtener autorización expresa. Verificar la referencia de retorno, respaldo recuperable, PITR, ausencia de cambios ajenos y despliegues automáticos. Confirmar que no hay migraciones pendientes ni cambios de cuentas en el arranque. Comprobar en privado que el ID 1 tiene MFA inscrito y recuperación disponible en verificación. Detenerse si falta un requisito.
+3. **Despliegue futuro.** Conservar inicialmente web en `verificacion` y tareas en `cerrado`. Integrar únicamente el SHA aprobado y controlar el despliegue manual de web. Comprobar SHA, salud del proceso y PostgreSQL, estáticos y acceso restringido en admin. El selector de inspección debe seguir bloqueado en este modo.
+4. **Ensayo real pendiente.** Solo con aprobación específica para la transición, pasar web a `cerrado`, esperar el reemplazo de réplicas y comprobar la pausa en todos los orígenes. Seguir la [guía de inspección](MANTENIMIENTO.md) desde admin.arcadeo.app con MFA reciente y una casa vigente autorizada. Comprobar aviso, libro, aislamiento de cookies y bloqueo de sincronización sin enviar operaciones reales. Cerrar la sesión central y confirmar el rechazo de una nueva consulta en la casa. Revisar la bitácora sin copiar datos privados.
+5. **Salida.** Si hay acceso indebido o discrepancias, detener el ensayo y mantener la pausa. Con autorización de reversión, volver a la versión previamente verificada, sin restaurar datos ni alterar el libro. Al terminar, recuperar el modo administrativo acordado, verificar salud y bloqueo de casas. No habilitar piloto ni apertura ordinaria, modificar Trinitarias o ejecutar homologaciones en esta fase.
+
+## Día 7E.6 · Controles antes de la intervención
+
+- [x] Mantenimiento en servidor y reapertura por identidad y origen, probado localmente. Candidato 8989ebb publicado con 457 pruebas remotas aprobadas.
+- [x] Autorizados PITR, restauración temporal y copias diarias, semanales y mensuales con facturación incremental. El primer corte terminó con producción operativa.
+- [ ] En la [próxima jornada](DIA_7E_6.md#proxima-ventana), confirmar otra ventana y la sincronización antes de pausar. Renovar y verificar el respaldo, activar PITR y calendarios, conciliar y retirar el clon identificado, restablecer y verificar la versión vigente.
+- [x] Raíz y comodín registrados en Railway. Valores DNS conservados fuera de Git.
+- [ ] Esperar autorización independiente antes de publicar los registros DNS.
+- [ ] Solo con nueva autorización, integrar la referencia validada, comprobar el CI resultante, arrancar el candidato en cerrado, validar las réplicas, MFA y permisos, conciliar Arenales y realizar el piloto físico. Aplicar [la guía de mantenimiento](MANTENIMIENTO.md) en vez de la propuesta por IP de 7E.5.
+
+## Día 7E.5 · Pendiente de intervención autorizada
+
+Seguir el [procedimiento 7E.5](DIA_7E_5.md) junto a las comprobaciones físicas de 7E.4.
+
+- [x] Aprobación condicionada de Pillow y verificación dirigida de dependencias, DNS solo en Cloudflare, TLS directo en Railway y alcance conservador de Arenales.
+- [ ] Autorizar por separado PITR y costos o acordar alternativa y pérdida residual. Probar recuperación posterior.
+- [ ] Obtener registros emitidos por Railway y verificar las altas y certificados bajo autorización. Ensayar la pausa y el acceso restringido de reapertura en todos los orígenes.
+- [ ] Confirmar dispositivos, inventario offline, ventana, acceso de emergencia y responsables. Exigir autorización definitiva, copia de corte restaurada y conciliación antes de integrar.
+- [ ] Validar migración, MFA, homologación autorizada y piloto físico antes de reabrir.
+
+## Día 7E.4 · Procedimiento pendiente de autorización
+
+Usar la [guía de corte, validación y reversión](DIA_7E_4.md). Se completaron el ensayo sintético de recuperación selectiva y la simulación privada revertida de Arenales. La propuesta de solo DNS sustituye para evaluación la combinación previa de proxy y TLS estricto. No cambiar la configuración hasta obtener aprobación.
+
+- [ ] Resolver Pillow, mantenimiento efectivo, recuperación posterior al corte y arquitectura TLS.
+- [ ] Confirmar inventario offline, restauración actualizada y homologación mínima autorizada.
+- [ ] Verificar dominios, proxy, MFA y recuperación antes de abrir el piloto. Exigir validación física para ampliar el acceso.
+
+## Día 7E.3 · Orden operativo
+
+1. **Verificado.** El propietario confirmó que Railway App era la única aplicación instalada. Railway sigue exclusivamente main para web y tareas. La publicación de la rama no produjo despliegues.
+2. **Completado por Codex.** Publicado únicamente `feature/arcadeo-launch` en `9145457dfaef3a81735c78a78f765e798ba56533`. [GitHub Actions · ejecución 51226688215](https://github.com/darwinjoelap/arca/actions/runs/51226688215) aprobó las 448 pruebas con PostgreSQL 18, las dependencias, Django y las migraciones. Se comprobaron por separado compilación y recursos estáticos del mismo SHA. No repetir el push. Un candidato distinto requiere revalidación. El CI no incluye auditoría de vulnerabilidades.
+3. **Propietario.** Resolver el riesgo de Pillow y confirmar en privado las correspondencias de Arenales. El índice volvió a ofrecer 13.0.0 durante 7E.3. No se actualizó la dependencia ni se aceptó el riesgo. Probar la PWA en Android e iPhone y verificar las colas pendientes en cada dispositivo y usuario del origen anterior.
+4. **Con autorización expresa.** Preparar MFA progresiva y acceso de recuperación probado. Acordar la pausa de escrituras y tareas, obtener y verificar el respaldo actualizado del corte, ensayar migración, conciliación y recuperación selectiva. Verificar la posibilidad de recuperar operaciones posteriores. Mantener deshabilitadas las bajas reales.
+5. **Con autorización independiente de integración y despliegue.** Seguir el procedimiento de 7B. Coordinar web y tareas, migrar una vez, habilitar dominios, certificados, proxy y controles por host. Homologar únicamente fichas autorizadas después de simular y conciliar. Verificar los SHA, salud, BCV, saldos, acceso, reportes, PWA y sincronización antes de retirar el dominio anterior. Si falla una comprobación crítica, pausar, preservar operaciones posteriores y recuperar en una copia aislada antes de reabrir.
+
 ## Día 7C · Puerta de salida
 
 - [x] Restauración aislada del respaldo de 7A, comparación por etapas y revisión de las dos migraciones de 7B.
