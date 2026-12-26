@@ -38,6 +38,7 @@
       <button type="submit" class="btn btn-arca-primary">Guardar</button>
       <a href="{% url 'organizaciones:miembro_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
     </form>
+    {% if miembro %}{% include "acceso_miembro.html" with m=miembro casa=request.organizacion only %}{% endif %}
   </div>
 </div>
 {% endblock %}

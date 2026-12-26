@@ -41,6 +41,7 @@
       {% if director %}
         <div class="fw-semibold">{{ director.nombre }}</div>
         <div class="small text-muted mb-2">Usuario: <code>{{ director.user.username }}</code></div>
+        {% include "acceso_miembro.html" with m=director casa=o only %}
         <form method="post" action="{% url 'plataforma:restablecer_clave_director' o.pk %}"
               onsubmit="return confirm('Se genera una contraseña temporal nueva y la actual deja de servir. ¿Continuar?');">
           {% csrf_token %}

@@ -1,12 +1,12 @@
 {% load static %}
 <section data-acceso class="my-3">
   <label for="mensaje-acceso" class="form-label fw-semibold">Datos de acceso</label>
-  <textarea id="mensaje-acceso" class="form-control mb-3" rows="8" readonly>Hola, {{ nombre }}. Te damos la bienvenida a ARCA.
+  <textarea id="mensaje-acceso" class="form-control mb-3" rows="8" readonly>Hola, {{ nombre }}. {% if clave %}Te damos la bienvenida a ARCA.{% else %}Estos son tus datos de acceso a ARCA.{% endif %}
 
-{% if casa_nombre %}Casa: {{ casa_nombre }}{% else %}Región: {{ region_nombre }}{% endif %}
+{% if casa_nombre %}Casa: {{ casa_nombre }}{% elif region_nombre %}Región: {{ region_nombre }}{% else %}Administración general{% endif %}
 Cargo o tipo: {{ cargo }}
 Usuario: {{ usuario }}
-Acceso: {{ enlace }}
+Acceso: {% if slug %}https://{{ slug }}.arcadeo.app/{{ slug }}/{% else %}{{ enlace }}{% endif %}
 {% if clave %}
 Recibirás tu contraseña temporal por separado. Cámbiala al iniciar sesión.{% endif %}</textarea>
   <div class="d-flex flex-wrap gap-2">

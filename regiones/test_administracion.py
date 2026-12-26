@@ -34,6 +34,12 @@ class ConsolaTests(TestCase):
         self.alta = dict(accion="crear", nombre="Nueva", slug="nueva", usuario="nuevo", director="Responsable",
                          moneda_base="USD", region=self.otra.pk, activa=False, limite_usuarios=40)
 
+    def test_compartir_director_existente(self):
+        r = self.client.get(self.casa, **CENTRO)
+        self.assertContains(r, "Compartir por WhatsApp")
+        self.assertContains(r, f"Usuario: {self.a.director.user.username}")
+        self.assertNotContains(r, "Copiar contraseña temporal")
+
     def test_alta(self):
         r = self.client.post(self.url, self.alta, **CENTRO)
         self.assertContains(r, "https://nueva.arcadeo.app/")

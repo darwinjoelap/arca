@@ -1,0 +1,3 @@
+{% if m.activa and m.user.is_active and m.user.organizacion_cuenta_id == casa.pk and not m.user.is_superuser %}
+  {% include "acceso_compartir.html" with nombre=m.nombre usuario=m.user.username cargo=m.rol_visible casa_nombre=casa.nombre slug=casa.slug only %}
+{% endif %}

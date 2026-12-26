@@ -89,6 +89,19 @@ class EquipoTests(DatosCambio, TestCase):
         self.assertEqual(TipoMiembro.objects.filter(organizacion=self.a, compartido__isnull=False).count(), 5)
         self.assertTrue(self.a.director.es_dueno)  # Dirección estructural, sin un tipo local asignable.
 
+    def test_compartir_fichas_existentes(self):
+        for actor, host, ruta, acceso in (
+            (self.u, REG, self.usuarios, self.delegado),
+            (self.root, ADMIN, self.admin, self.titular),
+        ):
+            self.client.force_login(actor)
+            r = self.client.get(f"{ruta}{acceso.pk}/", **host)
+            self.assertContains(r, "Compartir por WhatsApp")
+            self.assertContains(r, "Acceso: https://arcadeo.app/")
+            self.assertContains(r, f"Usuario: {acceso.usuario.username}")
+            self.assertNotContains(r, "Copiar contraseña temporal")
+            self.assertNotContains(r, acceso.usuario.password)
+
     def test_alta_y_credencial_de_un_solo_uso(self):
         r = self.client.post(self.usuarios, dict(usuario="inicial", tipo=self.tipo.pk, nombre="Equipo",
             responsable=True, is_staff=True, activo=True, revision=0, clave_actual="prueba"), **REG)

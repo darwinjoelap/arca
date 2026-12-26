@@ -219,6 +219,26 @@ class PermisosTests(DosOrganizacionesMixin, TestCase):
 
 
 class MiembrosTests(DosOrganizacionesMixin, TestCase):
+    def test_compartir_acceso_existente_sin_restablecer(self):
+        self.entrar("dir_a")
+        miembro = self.miembro_a
+        usuario = miembro.user
+        usuario.organizacion_cuenta = self.org_a
+        usuario.save(update_fields=["organizacion_cuenta"])
+        antes = usuario.password, usuario.debe_cambiar_clave
+        url = reverse("organizaciones:miembro_editar", args=[miembro.pk])
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, "Compartir por WhatsApp")
+        self.assertContains(respuesta, "Copiar datos de acceso")
+        self.assertContains(respuesta, f"https://{self.org_a.slug}.arcadeo.app/{self.org_a.slug}/")
+        self.assertNotContains(respuesta, "Copiar contraseña temporal")
+        self.assertNotContains(respuesta, usuario.password)
+        usuario.refresh_from_db()
+        self.assertEqual((usuario.password, usuario.debe_cambiar_clave), antes)
+        miembro.activa = False
+        miembro.save(update_fields=["activa"])
+        self.assertNotContains(self.client.get(url), "Compartir por WhatsApp")
+
     def test_crear_miembro_deja_clave_temporal_y_bitacora(self):
         self.entrar("dir_a")
         r = self.client.post(reverse("organizaciones:miembro_crear"), {

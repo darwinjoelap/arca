@@ -77,6 +77,10 @@
 <label>Tu contraseña actual <input type="password" name="clave_actual" autocomplete="current-password" required></label>
 <button name="accion" value="nombrar">Nombrar titular</button>{% endif %}
 </form>{% endif %}
+{% if editando and elegido.activo and elegido.usuario.is_active %}
+  {% firstof elegido.tipo.nombre region.titulo_responsable as cargo_acceso %}
+  {% include "acceso_compartir.html" with nombre=elegido.usuario.first_name|default:elegido.usuario.username usuario=elegido.usuario.username cargo=cargo_acceso region_nombre=region.nombre enlace="https://arcadeo.app/" only %}
+{% endif %}
 </section></div>
 <section class="panel mt-3" id="historial"><h2>Historial de modificaciones{% if editando %} · {{ elegido.usuario.username }}{% endif %}</h2>
 {% for e in eventos %}<article class="linea"><b>{{ e.accion }}</b>
