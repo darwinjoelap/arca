@@ -9,9 +9,13 @@
     <h1 class="h3 mb-0">Hola, {{ membresia_activa.nombre }}</h1>
   </div>
   {% if ve_saldos and saldos.convertible %}
+  <div>
   <div class="btn-group" role="group" aria-label="Moneda en la que se muestran los montos">
     <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="usd">Ver en USD</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="ves">Ver en Bs.</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="eur" aria-describedby="aviso-eur"{% if not euro_vigente %} disabled{% endif %}>Ver en Bs. tasa EUR</button>
+  </div>
+  <small class="d-block mt-1 text-muted" id="aviso-eur">{% if euro_vigente %}Tasa EUR · Solo referencial{% else %}Tasa EUR no disponible para hoy{% endif %}</small>
   </div>
   {% endif %}
 </div>
@@ -66,13 +70,17 @@
 {% block extra_scripts %}
 <script>
 (function () {
-  // «Ver en USD / Ver en Bs.»: cada cifra trae sus dos valores ya calculados.
+  // La elección solo cambia cifras precalculadas del panel.
   var CLAVE = "arca-moneda";
   var moneda = "{{ moneda_inicial|lower }}";
   try { moneda = localStorage.getItem(CLAVE) || moneda; } catch (e) {}
-  if (moneda !== "usd" && moneda !== "ves") moneda = "usd";
+  var eurDisponible = document.querySelector('[data-ver-moneda="eur"]:enabled');
+  if (moneda === "eur" && !eurDisponible) moneda = "{{ moneda_inicial|lower }}";
+  if (!["usd", "ves", "eur"].includes(moneda)) moneda = "usd";
 
   function pintar() {
+    document.querySelectorAll("[data-nota-eur]").forEach(function (el) { el.hidden = moneda !== "eur"; });
+    document.querySelectorAll("[data-nota-usd]").forEach(function (el) { el.hidden = moneda === "eur"; });
     document.querySelectorAll("[data-usd]").forEach(function (el) { el.textContent = el.dataset[moneda]; });
     document.querySelectorAll("[data-ver-moneda]").forEach(function (b) {
       var activo = b.dataset.verMoneda === moneda;

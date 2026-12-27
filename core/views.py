@@ -69,6 +69,10 @@ def inicio(request):
         "moneda_inicial": organizacion.moneda_base,
     }
     if ve_saldos:
+        # El panel informativo también puede mostrar la próxima publicación del BCV.
+        euro = dict(contexto["referencias_bcv"])["EUR"]
+        if tasa and euro and euro.fecha <= hoy and euro.valor > 0:
+            contexto["euro_vigente"] = euro
         saldos = resumen_saldos(organizacion, tasa)
         inicio_mes = hoy.replace(day=1)
         recientes = (

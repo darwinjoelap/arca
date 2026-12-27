@@ -5,8 +5,13 @@
     <div class="balance-card h-100">
       <div class="balance-label">{% if v.caja %}Disponible en {{ v.nombre }}{% else %}Fondos disponibles{% if por_caja %} · todas las cajas{% endif %}{% endif %}</div>
       {% if saldos.convertible %}
-        <div class="balance-amount monto"><span data-usd="$ {{ v.usd|monto }}" data-ves="Bs. {{ v.ves|monto }}"></span></div>
-        <div class="balance-note">
+        <div class="balance-amount monto">{% importe_panel v.usd v.ves euro_vigente %}</div>
+        {% if euro_vigente %}
+        <div class="balance-note" data-nota-eur hidden>
+          Referencial · USD nominal × {{ euro_vigente.valor|monto:4 }} Bs. · BCV EUR/VES · {{ euro_vigente.fecha|date:"d/m/Y" }}{% if euro_vigente.fecha < fecha_bcv %} · <strong>no es de hoy</strong>{% endif %}
+        </div>
+        {% endif %}
+        <div class="balance-note" data-nota-usd>
           Tasa Bs. {{ tasa.valor|monto }} · {{ tasa.get_fuente_display }} {{ tasa.fecha|date:"d/m/Y" }}{% if not tasa_exacta %} · <strong>no es de hoy</strong>{% endif %}
         </div>
       {% else %}
@@ -21,7 +26,7 @@
       <div class="stat-icon" style="background: var(--arca-success);"><i class="bi bi-arrow-down"></i></div>
       <div>
         <div class="stat-label">Ingresos del mes</div>
-        <div class="stat-value monto monto-ingreso"><span data-usd="$ {{ v.mes.ingreso.usd|monto }}" data-ves="Bs. {{ v.mes.ingreso.ves|monto }}"></span></div>
+        <div class="stat-value monto monto-ingreso">{% importe_panel v.mes.ingreso.usd v.mes.ingreso.ves euro_vigente %}</div>
       </div>
     </div>
   </div>
@@ -30,7 +35,7 @@
       <div class="stat-icon" style="background: var(--arca-danger);"><i class="bi bi-arrow-up"></i></div>
       <div>
         <div class="stat-label">Egresos justificados del mes</div>
-        <div class="stat-value monto monto-egreso"><span data-usd="$ {{ v.mes.egreso.usd|monto }}" data-ves="Bs. {{ v.mes.egreso.ves|monto }}"></span></div>
+        <div class="stat-value monto monto-egreso">{% importe_panel v.mes.egreso.usd v.mes.egreso.ves euro_vigente %}</div>
       </div>
     </div>
   </div>
@@ -48,7 +53,7 @@
         {% if not v.caja %}
         <{% if por_caja %}button type="button" data-ir-vista="caja-{{ bloque.caja.pk }}"{% else %}div{% endif %} class="caja-fila">
           <span class="caja-fila-nombre"><i class="bi bi-safe2"></i> {{ bloque.caja.nombre }}</span>
-          {% if saldos.convertible %}<span class="monto fw-bold"><span data-usd="$ {{ bloque.usd|monto }}" data-ves="Bs. {{ bloque.ves|monto }}"></span></span>{% endif %}
+          {% if saldos.convertible %}<span class="monto fw-bold">{% importe_panel bloque.usd bloque.ves euro_vigente %}</span>{% endif %}
           {% if por_caja %}<i class="bi bi-chevron-right caja-fila-flecha"></i>
           <span class="caja-fila-barra" aria-hidden="true"><span style="width: {{ bloque.parte }}%"></span></span>{% endif %}
         </{% if por_caja %}button{% else %}div{% endif %}>
