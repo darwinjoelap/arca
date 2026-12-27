@@ -1,0 +1,15 @@
+.opcion-casa {
+    display: block;
+    border: 1px solid #d6d1c5;
+    border-radius: .85rem;
+    cursor: pointer;
+    background: #fff;
+    color: #282722;
+}
+.opcion-casa:hover, .opcion-casa:focus-within { border-color: #82622f; }
+.opcion-casa:has(input:checked) {
+    background: #fff9ea;
+    box-shadow: inset 0 0 0 2px #82622f;
+}
+.opcion-casa input:checked { background-color: #82622f; border-color: #82622f; }
+.opcion-casa .small { color: #635c50; }

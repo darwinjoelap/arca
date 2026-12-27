@@ -52,6 +52,43 @@ class IdentidadTests(DatosCambio, TestCase):
         self.assertEqual(ctx["residentes"], 4)
         self.assertEqual(ctx["activos"], 5)
 
+    def test_selector_sin_separadores_en_identificadores(self):
+        from django.template.loader import render_to_string
+        html = render_to_string("regiones/_casas.html", {"casas": [{"pk": 12345, "nombre": "Ensayo"}],
+                                                         "campo": "destino"})
+        self.assertIn('value="12345"', html)
+
+    def test_selector_casas_y_cargos(self):
+        url = f"/regional/miembros/{self.r.pk}/"
+        self.alta("subdirector")
+        residente = self.alta("residente")
+        ajena = crear_organizacion(nombre="Ajena", region=Region.objects.create(nombre="Otra"),
+            usuario_director="dirajena", clave="prueba")[0]
+        vista = self.client.get(url, **REG)
+        self.assertContains(vista, "Buscar casa")
+        self.assertNotContains(vista, "Ajena")
+        casa = next(c for c in vista.context["casas"] if c.pk == self.a.pk)
+        self.assertEqual((casa.n_residentes, casa.n_dir, casa.n_sub, casa.n_sec), (3, 1, 1, 0))
+        directorio = self.client.get(self.url, **REG)
+        self.assertContains(directorio, "Membresía residencial existente")
+        self.assertNotContains(directorio, "Ajena")
+        self.assertContains(directorio, f"origen={self.a.pk}&amp;miembro={residente.pk}")
+        datos = {"origen": self.a.pk, "miembro": residente.pk}
+        elegir = self.client.get(url, datos, **REG)
+        self.assertContains(elegir, "Casa actual")
+        self.assertEqual(list(elegir.context["casas"]), [self.b])
+        self.assertEqual(self.client.get(url, dict(datos, destino=ajena.pk), **REG).status_code, 404)
+        self.assertEqual(self.client.get(url, dict(datos, miembro=self.b.director.pk), **REG).status_code, 404)
+        revisar = self.client.get(url, dict(datos, destino=self.b.pk), **REG)
+        self.assertContains(revisar, "Tipo de miembro en destino")
+        self.assertContains(revisar, "conciliaron las colas")
+        self.assertFalse(revisar.context["form"].fields["perfil"].queryset.filter(
+            compartido__codigo__in=("director", "secretario", "subdirector")).exists())
+        self.b.activa = False
+        self.b.save()
+        self.assertFalse(self.client.get(url, datos, **REG).context["casas"].exists())
+        self.assertEqual(self.client.get(url, dict(datos, destino=self.b.pk), **REG).status_code, 404)
+
     def test_residente_y_vinculo(self):
         m = self.alta("residente")
         self.vincular(m)

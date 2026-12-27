@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max
+from django.db.models import Count, F, Max, Q
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -31,6 +31,28 @@ class Seleccion(forms.ModelChoiceField):
         return f"{objeto.nombre} · {objeto.organizacion.nombre}"
 
 
+def tarjetas(casas):
+    """Cargos vigentes por membresía activa. No depender de la sesión del ocupante."""
+    activa = Q(membresias__activa=True)
+    director = Q(membresias__es_dueno=True)
+    regional = Q(membresias__tipo__compartido__region_id=F("region_id"))
+    return casas.annotate(
+        n_residentes=Count("membresias", filter=activa & (
+            director | (regional & Q(membresias__tipo__compartido__residente=True)))),
+        n_dir=Count("membresias", filter=activa & director),
+        n_sub=Count("membresias", filter=activa & regional & Q(
+            membresias__es_administrador=True, membresias__tipo__compartido__codigo="subdirector")),
+        n_sec=Count("membresias", filter=activa & regional & Q(
+            membresias__es_administrador=True, membresias__tipo__compartido__codigo="secretario")),
+    ).order_by("nombre", "pk")
+
+
+def trasladables(origen):
+    return Membresia.objects.filter(
+        organizacion=origen, activa=True, es_dueno=False, es_administrador=False,
+        traslado_salida__isnull=True).select_related("user", "tipo")
+
+
 class TrasladoForm(forms.Form):
     miembro = Seleccion(queryset=Membresia.objects.none())
     perfil = Seleccion(queryset=TipoMiembro.objects.none(), label="Perfil de la casa de destino")
@@ -46,9 +68,10 @@ class TrasladoForm(forms.Form):
 
     def __init__(self, *args, origen, destino, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["miembro"].queryset = Membresia.objects.filter(
-            organizacion=origen, activa=True, es_dueno=False, es_administrador=False,
-            traslado_salida__isnull=True).select_related("user", "tipo")
+        self.fields["miembro"].queryset = trasladables(origen)
+        for nombre in ("miembro", "perfil", "modalidad"):
+            self.fields[nombre].widget.attrs["class"] = "form-select"
+        self.fields["perfil"].label = "Tipo de miembro en destino"
         self.fields["perfil"].queryset = TipoMiembro.objects.filter(
             organizacion=destino, activo=True, puede_supervisar=False).exclude(
                 compartido__codigo__in=("subdirector", "secretario", "director")).select_related("organizacion")
@@ -214,9 +237,21 @@ def miembros(request, region_id):
         raise PermissionDenied
     region = get_object_or_404(Region, pk=region_id, activa=True)
     casas = Organizacion.objects.filter(Organizacion.q_vigente(), region=region)
-    ctx = dict(casas=casas, region=region, caps=caps, titulo="Traslado de miembros", recurso="miembros")
+    ctx = dict(casas=tarjetas(casas), region=region, caps=caps, titulo="Traslado de miembros", recurso="miembros")
     if request.GET.get("origen") == request.GET.get("destino") and request.GET.get("origen"):
         ctx["error"] = "Seleccione dos casas distintas."
+    elif request.GET.get("origen") and not request.GET.get("destino"):
+        try:
+            origen_id = int(request.GET["origen"])
+            miembro_id = int(request.GET.get("miembro") or 0)
+            if not 0 < origen_id < 2**63 or not 0 <= miembro_id < 2**63:
+                raise ValueError
+        except ValueError:
+            raise PermissionDenied
+        origen = get_object_or_404(casas, pk=origen_id)
+        ctx.update(origen=origen, casas=tarjetas(casas.exclude(pk=origen.pk)))
+        if miembro_id:
+            ctx["seleccionado"] = get_object_or_404(trasladables(origen), pk=miembro_id)
     elif request.GET.get("origen") and request.GET.get("destino"):
         try:
             for clave_id in ("origen", "destino", "miembro"):
@@ -228,7 +263,7 @@ def miembros(request, region_id):
             ctx.update(form=form, origen=origen, destino=destino)
             if request.GET.get("miembro"):
                 m = get_object_or_404(form.fields["miembro"].queryset, pk=int(request.GET["miembro"]))
-                if m.tipo.compartido_id:
+                if m.tipo_id and m.tipo.compartido_id:
                     campo = form.fields["perfil"]
                     campo.queryset = campo.queryset.filter(compartido__region=region)
                 form.fields["miembro"].initial = m.pk

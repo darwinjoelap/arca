@@ -1,13 +1,32 @@
 {% extends "regiones/base.html" %}
+{% load l10n %}
 {% block principal %}
 <h1>Traslado de miembros</h1><p>{{ region.nombre }} · El historial y las obligaciones permanecen en la casa de origen.</p>
 {% if registrado %}<p class="alert alert-success">Traslado registrado sin acceso local.</p>{% endif %}
 {% if error %}<p class="alert alert-danger">{{ error }}</p>{% endif %}
-<form class="card p-3 mb-3" method="get">
-<div class="row g-3"><label class="col-md-6">Casa de origen<select class="form-select" name="origen" required>{% for c in casas %}<option value="{{ c.pk }}" {% if c == origen %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></label>
-<label class="col-md-6">Casa de destino<select class="form-select" name="destino" required><option value="">Elegir otra casa</option>{% for c in casas %}<option value="{{ c.pk }}" {% if c == destino %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></label></div>
-<button class="btn btn-dark mt-3 align-self-start">Consultar miembros</button></form>
-{% if form and not m %}<form class="card p-3" method="get"><input type="hidden" name="origen" value="{{ origen.pk }}"><input type="hidden" name="destino" value="{{ destino.pk }}">
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/selector-casas.css' %}">
+<script defer src="{% static 'js/selector-casas.js' %}"></script>
+{% if not registrado %}
+<p><a href="/regional/identidad/{{ region.pk|unlocalize }}/#residencias">Vincular una residencia existente</a></p>
+{% if origen %}<p class="border-start border-3 ps-3">Casa actual · <b>{{ origen.nombre }}</b>{% if seleccionado %} · {{ seleccionado.nombre }} (#{{ seleccionado.pk|unlocalize }}){% endif %}
+<a class="ms-2" href="{{ request.path }}">Cambiar origen</a></p>{% endif %}
+{% if not destino %}
+<form method="get" class="card p-3 mb-3">
+{% if not origen %}
+{% include "regiones/_casas.html" with titulo="1 · Casa de origen" campo="origen" %}
+{% else %}
+<input type="hidden" name="origen" value="{{ origen.pk|unlocalize }}">
+{% if seleccionado %}<input type="hidden" name="miembro" value="{{ seleccionado.pk|unlocalize }}">{% endif %}
+{% include "regiones/_casas.html" with titulo="2 · Casa de destino" campo="destino" %}
+{% endif %}
+{% if casas %}<button class="btn btn-dark align-self-start">Continuar</button>{% endif %}
+</form>
+{% else %}
+<p>Destino · <b>{{ destino.nombre }}</b> <a class="ms-2" href="?origen={{ origen.pk|unlocalize }}{% if m %}&amp;miembro={{ m.pk|unlocalize }}{% endif %}">Cambiar destino</a></p>
+{% endif %}
+{% endif %}
+{% if form and not m %}<form class="card p-3" method="get"><input type="hidden" name="origen" value="{{ origen.pk|unlocalize }}"><input type="hidden" name="destino" value="{{ destino.pk|unlocalize }}">
 <label>Miembro de origen {{ form.miembro }}</label><button class="btn btn-dark mt-3 align-self-start">Revisar cuenta</button></form>{% endif %}
 {% if m %}<section class="card p-4"><h2>{{ m.nombre }} · {{ origen.nombre }} → {{ destino.nombre }}</h2>
 <p>Saldo personal · {{ usd }} USD y su equivalente histórico {{ ves }} VES</p>

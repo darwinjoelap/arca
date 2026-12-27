@@ -1,0 +1,34 @@
+{% load l10n %}
+<fieldset class="mb-4" data-casas>
+  <legend class="h5">{{ titulo }}</legend>
+  <div class="row g-2 mb-3" data-filtros hidden>
+    <label class="col-md-7">Buscar casa
+      <input class="form-control" type="search" placeholder="Nombre de la casa" autocomplete="off">
+    </label>
+    <label class="col-md-5">Mostrar
+      <select class="form-select">
+        <option value="">Todas las disponibles</option>
+        <option value="residentes">Con residentes</option>
+        <option value="subdirector">Subdirección vacante</option>
+        <option value="secretario">Secretaría vacante</option>
+      </select>
+    </label>
+  </div>
+  <div class="row g-3">
+  {% for casa in casas %}
+    <div class="col-12 col-md-6 col-xl-4" data-nombre="{{ casa.nombre }}" data-filtro="{% if casa.n_residentes %}residentes {% endif %}{% if not casa.n_sub %}subdirector {% endif %}{% if not casa.n_sec %}secretario{% endif %}">
+      <label class="opcion-casa p-3 h-100">
+        <span class="d-flex gap-2 align-items-center">
+          <input class="form-check-input mt-0 flex-shrink-0" type="radio" name="{{ campo }}" value="{{ casa.pk|unlocalize }}" required {% if casa == elegida %}checked{% endif %}>
+          <b class="text-break">{{ casa.nombre }}</b>
+        </span>
+        <span class="d-block my-2">{{ casa.estado_texto }} · {{ casa.n_residentes }} residente{{ casa.n_residentes|pluralize }}</span>
+        <span class="d-block small">Dirección · {% if casa.n_dir %}Ocupada{% else %}Vacante{% endif %}</span>
+        <span class="d-block small">Subdirección · {% if casa.n_sub %}Ocupada{% else %}Vacante{% endif %}</span>
+        <span class="d-block small">Secretaría · {% if casa.n_sec %}Ocupada{% else %}Vacante{% endif %}</span>
+      </label>
+    </div>
+  {% empty %}<p>No hay casas disponibles.</p>{% endfor %}
+  </div>
+  <p class="small mt-2" data-resultado role="status"></p>
+</fieldset>

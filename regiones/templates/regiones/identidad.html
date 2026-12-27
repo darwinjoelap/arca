@@ -1,4 +1,5 @@
 {% extends "regiones/base.html" %}
+{% load l10n %}
 {% block principal %}
 <style>
 #miembros{padding:2rem 0;color:#282722}#miembros section{background:white;border:1px solid #dedbd2;border-radius:1rem;padding:1.25rem;margin:1rem 0}
@@ -24,7 +25,10 @@
 <div class="d-flex flex-wrap gap-2">{% for par,n in distribucion %}<span class="border rounded p-2">{{ par.0 }} · {{ par.1|default:"Sin homologar" }} <b>× {{ n }}</b></span>{% empty %}Sin miembros activos.{% endfor %}</div></section>
 <section><h2>Directorio e historial</h2>
 <div class="table-responsive"><table class="table"><thead><tr><th>Miembro</th><th>Casa</th><th>Tipo y vigencias</th><th>Residente</th>{% if financiero %}<th>Ingresos USD</th>{% endif %}</tr></thead>
-<tbody>{% for m,eventos,monto in filas %}<tr><td data-label="Miembro">{{ m.nombre }} · #{{ m.pk }}{% if not m.activa %} (histórica){% endif %}</td><td data-label="Casa">{{ m.organizacion }}{% if not m.organizacion.esta_vigente %} · {{ m.organizacion.estado_texto }}{% endif %}</td>
+<tbody>{% for m,eventos,monto in filas %}<tr><td data-label="Miembro">{{ m.nombre }} · #{{ m.pk|unlocalize }}
+{% if perfil and m.activa and not m.es_dueno and not m.es_administrador and m.organizacion.esta_vigente %}
+<a class="d-block small" href="/regional/miembros/{{ region.pk|unlocalize }}/?origen={{ m.organizacion_id|unlocalize }}&amp;miembro={{ m.pk|unlocalize }}">Trasladar</a>
+{% endif %}{% if not m.activa %} (histórica){% endif %}</td><td data-label="Casa">{{ m.organizacion }}{% if not m.organizacion.esta_vigente %} · {{ m.organizacion.estado_texto }}{% endif %}</td>
 <td data-label="Cargo"><details><summary>{{ m.rol_visible }}</summary>{% for e in eventos %}{{ e.desde|date:"d/m/Y H:i" }} · {{ e.tipo|default:"Sin homologar" }}{% if not e.activo %} · Baja{% endif %}<br>{% empty %}Sin vigencia documentada{% endfor %}</details></td>
 <td data-label="Residente">{% if m.es_residente %}Sí{% elif m.tipo.compartido %}No{% else %}Sin acreditar{% endif %}</td>{% if financiero %}<td data-label="USD">{{ monto|floatformat:4 }}</td>{% endif %}</tr>{% empty %}<tr><td colspan="5">Sin coincidencias.</td></tr>{% endfor %}</tbody></table></div></section>
 {% if pagina.has_other_pages %}
@@ -48,14 +52,15 @@
 <section id="residencias"><h2>Residencias del equipo regional</h2>
 {% if correccion %}<div class="border rounded p-3 mb-3">
 <h3 class="h5">Corregir residencia de {{ actual.usuario.username }}</h3>
-<p>Vínculo actual · {{ actual.residencia }} · #{{ actual.residencia_id }}</p>
+<p>Vínculo actual · {{ actual.residencia }} · #{{ actual.residencia_id|unlocalize }}</p>
 <p>Consulte la ficha correcta en el directorio. Esta corrección solo sustituye el vínculo. Para mover saldos o cambiar de casa use Traslados.</p>
 <form method="post">{% csrf_token %}{{ correccion.as_p }}
 <button class="btn btn-dark" name="accion" value="corregir">Confirmar corrección</button>
 <a href="{% querystring corregir=None %}#residencias">Cancelar</a></form></div>{% endif %}
-{% for a in equipo %}<p>{{ a.usuario.username }} · {% if a.residencia %}{{ a.residencia }} · #{{ a.residencia_id }}
+{% for a in equipo %}<p>{{ a.usuario.username }} · {% if a.residencia %}{{ a.residencia }} · #{{ a.residencia_id|unlocalize }}
 <a href="{% querystring corregir=a.pk %}#residencias">Corregir</a>{% else %}Vinculación pendiente{% endif %}</p>{% endfor %}
 <details {% if vinculo.errors %}open{% endif %}><summary>Vincular una residencia</summary>
+<p class="mt-2">Seleccione una membresía existente por casa, nombre y número de ficha. El vínculo conserva las credenciales y los permisos locales.</p>
 <form method="post" class="mt-3">{% csrf_token %}{{ vinculo.as_p }}<button class="btn btn-dark" name="accion" value="vinculo">Vincular accesos</button></form></details></section>
 {% endif %}</div>
 {% endblock %}

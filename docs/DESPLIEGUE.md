@@ -106,7 +106,19 @@ y luego cambia `DATABASE_URL` del servicio web a la base nueva. No restaures enc
 
 ## 5. Cada despliegue siguiente
 
-Cada `git push` a `main` despliega solo. Antes de hacerlo:
+Comprobar cada vez la rama de origen, los disparadores de Railway, las vistas previas, los workflows y los cambios pendientes. Un cambio de variables también puede reconstruir el último `main` aunque no haya despliegue por push.
+
+### Incidencia de la fase 4 y orden obligatorio para migraciones
+
+Al cerrar el acceso después de avanzar `main` a `1b11d37`, Railway arrancó el candidato y aplicó `finanzas.0009` antes de verificar el bloqueo. Existían una copia previa y PITR. La copia manual adicional fue posterior a la migración. Se conciliaron 36 tablas sin diferencias en los campos anteriores.
+
+1. Validar SHA y CI en rama, ensayar la migración con copia aislada y preparar reversión. Verificar PITR, avance WAL y restaurabilidad.
+2. Mientras `main` siga en la versión anterior, confirmar sincronización, detener capturas, cerrar web y controlar cron y demás escritores. Comprobar SHA anterior, drenaje de instancias y bloqueo efectivo de libro y sincronización en todos los dominios.
+3. Obtener y verificar el respaldo del corte, registrar hora, recuentos y huellas y conciliar la restauración aislada. Detenerse ante diferencias.
+4. Solo entonces avanzar `main` al SHA aprobado. Confirmar si ya hay despliegue en curso antes de ordenar otro. Aplicar las migraciones una vez desde web. Comprobar versiones, esquema y conciliación bajo mantenimiento.
+5. Verificar salud, estáticos y permisos, restablecer tareas y reabrir. Si hay incidencias, mantener el bloqueo y conservar operaciones posteriores. Ensayar recuperación selectiva antes de restaurar.
+
+Para una actualización compatible sin migraciones, verificar respaldo y PITR antes de integrar y usar el relevo normal de instancias si es seguro. Lista complementaria previa a la integración
 
 - [ ] `python manage.py test` en verde.
 - [ ] Si hay migraciones, leerlas: una que borre o cambie datos merece un respaldo manual antes

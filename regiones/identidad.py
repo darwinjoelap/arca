@@ -54,15 +54,15 @@ class Opcion(forms.ModelChoiceField):
 
 class Vinculo(forms.Form):
     cuenta = Opcion(queryset=AccesoRegional.objects.none())
-    miembro = Opcion(queryset=Membresia.objects.none(), label="Número de membresía en el directorio",
-                     widget=forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 9223372036854775807}))
+    miembro = Opcion(queryset=Membresia.objects.none(), label="Membresía residencial existente",
+                     widget=forms.Select(attrs={"class": "form-select"}))
     confirmar = forms.BooleanField(label="Verifiqué que ambos accesos pertenecen a la misma persona.")
 
     def __init__(self, region, *args):
         super().__init__(*args)
         self.fields["cuenta"].queryset = AccesoRegional.objects.filter(
             region=region, activo=True, usuario__is_active=True, residencia=None).select_related("usuario")
-        self.fields["miembro"].queryset = candidatos(region)
+        self.fields["miembro"].queryset = candidatos(region).order_by("organizacion__nombre", "pk")
         self.fields["cuenta"].widget.attrs["class"] = "form-select"
 
 
