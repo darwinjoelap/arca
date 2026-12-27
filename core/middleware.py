@@ -10,6 +10,8 @@ siempre por `request.organizacion` (ver `core/mixins.py`) y nunca aceptan
 un id de organización que venga del cliente.
 """
 
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import reverse
 
@@ -36,6 +38,20 @@ class OrganizacionActivaMiddleware:
         if usuario is None or not usuario.is_authenticated:
             return self.get_response(request)
 
+        if usuario.organizacion_cuenta_id and request.method not in ("GET", "HEAD", "OPTIONS"):
+            # Serializar escrituras locales con el cambio de casa. La sesión
+            # pudo validarse justo antes del traslado, incluso en el host anterior.
+            from .models import Usuario
+            with transaction.atomic():
+                vigente = Usuario.objects.select_for_update(no_key=True).filter(
+                    pk=usuario.pk, is_active=True, organizacion_cuenta_id=usuario.organizacion_cuenta_id,
+                    version_sesion=usuario.version_sesion).exists()
+                if not vigente:
+                    raise PermissionDenied
+                return self._procesar(request, usuario)
+        return self._procesar(request, usuario)
+
+    def _procesar(self, request, usuario):
         libre = request.path.startswith(_PREFIJOS_LIBRES)
 
         if getattr(request, "inspeccion_administrativa", False):

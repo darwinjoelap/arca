@@ -1,9 +1,10 @@
 """Cambio de membresía entre casas sin alterar la propiedad de los históricos."""
 from django import forms
-from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Max
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -12,10 +13,10 @@ from django.views.decorators.http import require_http_methods
 
 from cambio.services import SinTasaError, convertir
 from core.models import Usuario
-from finanzas.models import CuotaMiembro, Movimiento
+from finanzas.models import CuotaMiembro, Movimiento, Traslado
 from finanzas.services import estado_cuotas, tasa_para
 from organizaciones.models import Ejercicio, Membresia, Organizacion, TipoMiembro
-from organizaciones.services import clave_temporal, validar_limite_usuarios
+from organizaciones.services import validar_limite_usuarios
 from personal.models import MovimientoPersonal
 from personal.services import saldo
 from .administracion import auditar, responsable
@@ -33,8 +34,9 @@ class Seleccion(forms.ModelChoiceField):
 class TrasladoForm(forms.Form):
     miembro = Seleccion(queryset=Membresia.objects.none())
     perfil = Seleccion(queryset=TipoMiembro.objects.none(), label="Perfil de la casa de destino")
-    usuario = forms.CharField(required=False, max_length=150, validators=[UnicodeUsernameValidator()],
-                              label="Nueva identidad de acceso en destino")
+    conciliado = forms.BooleanField(label="Confirmo que cesaron las capturas y que se conciliaron las colas "
+                                         "de todos los dispositivos y dominios, sin pendientes ni errores.")
+    revision = forms.CharField(widget=forms.HiddenInput)
     fecha = forms.DateField(initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
     modalidad = forms.ChoiceField(choices=TrasladoMiembro._meta.get_field("modalidad").choices)
     motivo = forms.CharField(max_length=180)
@@ -50,6 +52,18 @@ class TrasladoForm(forms.Form):
         self.fields["perfil"].queryset = TipoMiembro.objects.filter(
             organizacion=destino, activo=True, puede_supervisar=False).exclude(
                 compartido__codigo__in=("subdirector", "secretario", "director")).select_related("organizacion")
+
+
+def revision_cola(actor, miembro, destino):
+    """Identifica lo recibido en origen, no el contenido de dispositivos desconectados."""
+    revision = [actor.pk, miembro.organizacion_id, destino.pk, miembro.pk, miembro.tipo_id, miembro.user_id]
+    if miembro.user_id:
+        revision.append(miembro.user.version_sesion)
+        for modelo in (Movimiento, Traslado):
+            revision.append(modelo.objects.filter(
+                organizacion_id=miembro.organizacion_id, registrado_por_id=miembro.user_id
+            ).aggregate(total=Count("pk"), ultimo=Max("pk")))
+    return revision
 
 
 def validar_obligaciones(m, fecha):
@@ -75,7 +89,7 @@ def liquidar(m, nuevo, fecha, modalidad, importes):
     ves, usd = importes
     if not ves and not usd:
         return None, None
-    if ves <= 0 or usd <= 0 or not m.tiene_permiso("tiene_cuenta_personal"):
+    if ves <= 0 or usd <= 0:
         raise ValidationError("Saldo negativo, incompleto o sin cuenta habilitada. Requiere revisión.")
     if modalidad == "trasladar" and not nuevo.tiene_permiso("tiene_cuenta_personal"):
         raise ValidationError("El perfil debe permitir una cuenta personal.")
@@ -102,6 +116,12 @@ def liquidar(m, nuevo, fecha, modalidad, importes):
 @transaction.atomic
 def trasladar(actor, region, origen, destino, datos):
     actor = Usuario.objects.select_for_update().get(pk=actor.pk)
+    # El middleware bloquea al usuario antes de cualquier escritura local.
+    # Seguir ese mismo orden antes de bloquear casas y membresías.
+    user = Usuario.objects.select_for_update(of=("self",), no_key=True).filter(
+        organizacion_cuenta=origen, membresias__pk=datos["miembro"].pk,
+        membresias__organizacion=origen, membresias__activa=True,
+        is_active=True, is_staff=False, is_superuser=False).first()
     casas = list(Organizacion.objects.select_for_update().filter(Organizacion.q_vigente(),
         region=region, pk__in=[origen.pk, destino.pk]).order_by("pk"))
     if len(casas) != 2 or not Region.objects.select_for_update().filter(pk=region.pk, activa=True).exists():
@@ -131,22 +151,44 @@ def trasladar(actor, region, origen, destino, datos):
         raise ValidationError("Hay registros personales posteriores al cierre.")
     validar_obligaciones(m, fecha)
     actual = saldo(m)
+    if actual != (0, 0) and not m.tiene_permiso("tiene_cuenta_personal"):
+        raise ValidationError("Saldo sin cuenta habilitada. Requiere revisión.")
     if str(actual[0]) != datos["ves"] or str(actual[1]) != datos["usd"]:
         raise ValidationError("El saldo cambió. Revise la cuenta y vuelva a confirmar.")
     if not perfil.tiene_cuenta_personal and (m.tiene_permiso("tiene_cuenta_personal") or actual != (0, 0)):
         raise ValidationError("El perfil de destino debe habilitar la nueva cuenta personal.")
     destino = next(c for c in casas if c.pk == destino.pk)
-    clave = user = None
-    if not perfil.compartido_id or perfil.compartido.acceso:
-        if not datos.get("usuario"):
-            raise ValidationError("El perfil de destino exige un usuario.")
+    if datos.get("conciliado") is not True:
+        raise ValidationError("Debe conciliar las operaciones pendientes antes de trasladar.")
+    if perfil.compartido_id and perfil.compartido.acceso != bool(m.user_id):
+        raise ValidationError("Elija un tipo compatible con el acceso existente. El traslado no crea ni elimina accesos.")
+    if m.user_id:
+        if (not user or m.user_id != user.pk or AccesoRegional.objects.filter(usuario=user).exists()
+                or user.membresias.filter(activa=True).exclude(pk=m.pk).exists()):
+            raise ValidationError("La identidad de origen requiere revisión.")
+        if datos.get("usuario") and datos["usuario"] != user.username:
+            raise ValidationError("No se puede sustituir la identidad durante un traslado.")
         validar_limite_usuarios(destino)
-        clave = clave_temporal()
-        user = Usuario.objects.create_user(datos["usuario"], password=clave, organizacion_cuenta=destino,
-                                       debe_cambiar_clave=True)
-    nuevo = Membresia.objects.create(organizacion=destino, tipo=perfil, nombre_visible=m.nombre, user=user)
-    salida, entrada = liquidar(m, nuevo, fecha, modo, actual)
+    try:
+        anterior = signing.loads(datos.get("revision") or "", salt="arca.traslado.cola", max_age=900)
+    except signing.BadSignature:
+        raise ValidationError("Revise de nuevo el traslado y concilie los dispositivos.")
+    if anterior != revision_cola(actor, m, destino):
+        raise ValidationError("Cambió la identidad o se recibieron operaciones. Vuelva a conciliar antes de trasladar.")
     acceso = AccesoRegional.objects.select_for_update().filter(residencia=m).first()
+    # Liberar el vínculo bajo bloqueo solo dentro de esta transacción.
+    if acceso:
+        acceso.residencia = None
+        acceso.save(update_fields=["residencia"])
+    nombre = m.nombre
+    m.activa = False
+    m.save(update_fields=["activa"])
+    if user:
+        user.organizacion_cuenta = destino
+        user.version_sesion += 1
+        user.save(update_fields=["organizacion_cuenta", "version_sesion"])
+    nuevo = Membresia.objects.create(organizacion=destino, tipo=perfil, nombre_visible=nombre, user=user)
+    salida, entrada = liquidar(m, nuevo, fecha, modo, actual)
     if acceso:
         if acceso.region_id != region.pk or not nuevo.es_residente or not nuevo.tiene_permiso("tiene_cuenta_personal"):
             raise ValidationError("La residencia requiere una cuenta personal en la misma región.")
@@ -154,18 +196,12 @@ def trasladar(actor, region, origen, destino, datos):
         acceso.save(update_fields=["residencia"])
         AccesoTecnico.objects.create(actor_id=actor.pk, casa_id=destino.pk, region_id=region.pk,
                                      acceso_id=acceso.pk, accion="Traslado de residencia")
-    m.activa = False
-    m.save(update_fields=["activa"])
-    if m.user_id:
-        if not Usuario.objects.filter(pk=m.user_id, organizacion_cuenta=origen, is_superuser=False,
-                                      is_staff=False).update(is_active=False):
-            raise PermissionDenied
     registro = TrasladoMiembro.objects.create(origen=m, destino=nuevo, responsable=actor, region=region,
         fecha=fecha, modalidad=modo, motivo=datos["motivo"], destino_fondos=datos["destino_fondos"],
         saldo_ves=actual[0], saldo_usd=actual[1], salida=salida, entrada=entrada)
     for casa in casas:
-        auditar(actor, casa, f"Traslado de miembro {registro.pk}")
-    return nuevo, clave
+        auditar(actor, casa, f"Traslado de miembro {registro.pk} · conciliación offline confirmada")
+    return nuevo, None
 
 
 @sensitive_post_parameters("clave_actual")
@@ -197,6 +233,9 @@ def miembros(request, region_id):
                     campo.queryset = campo.queryset.filter(compartido__region=region)
                 form.fields["miembro"].initial = m.pk
                 form.fields["miembro"].disabled = True
+                if request.method == "GET":
+                    form.fields["revision"].initial = signing.dumps(
+                        revision_cola(request.user, m, destino), salt="arca.traslado.cola")
                 AccesoTecnico.objects.create(actor_id=request.user.pk, region_id=region.pk, casa_id=origen.pk,
                                              accion="Consulta personal para traslado", detalle={"miembro": m.pk})
                 ves, usd = saldo(m)

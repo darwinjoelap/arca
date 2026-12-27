@@ -162,10 +162,8 @@ class _AccesoMixin(forms.Form):
             except forms.ValidationError as error:
                 self.add_error("username", error)
             else:
-                # Único dentro de la organización: «maria» puede existir en otra.
-                if Usuario.objects.filter(organizacion_cuenta=organizacion, username=username.lower()).exists():
-                    self.add_error("username", "Ya hay alguien con ese usuario en la organización. Si está "
-                                   "inactivo, reactívalo; si no, prueba con otro.")
+                if Usuario.objects.filter(username=username.lower()).exists():
+                    self.add_error("username", "Ya hay alguien con ese usuario. Elige otro nombre.")
         try:
             validar_limite_usuarios(organizacion, excluir=excluir)
         except forms.ValidationError as error:
@@ -311,9 +309,15 @@ class _OrganizacionPlataformaBase(_EstiloBootstrapMixin, forms.ModelForm):
 class NuevaOrganizacionForm(_OrganizacionPlataformaBase):
     usuario_director = forms.CharField(
         label="Usuario del director", max_length=150, validators=[Usuario.username_validator],
-        help_text="Es una cuenta propia de esta organización: puede repetirse en otra.",
+        help_text="Debe ser único en ARCA.",
     )
     nombre_director = forms.CharField(label="Nombre del director", max_length=120, required=False)
+
+    def clean_usuario_director(self):
+        nombre = self.cleaned_data["usuario_director"].lower()
+        if Usuario.objects.filter(username=nombre).exists():
+            raise forms.ValidationError("Ese nombre de usuario no está disponible.")
+        return nombre
 
 
 class EditarOrganizacionForm(_OrganizacionPlataformaBase):

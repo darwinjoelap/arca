@@ -27,7 +27,7 @@ class ConsolaTests(TestCase):
         self.a, self.director, _ = crear_organizacion(nombre="Arenales", region=self.r,
                                                       usuario_director="director", clave="prueba")
         self.b, _, _ = crear_organizacion(nombre="Estación", region=self.otra,
-                                          usuario_director="director", clave="prueba")
+                                          usuario_director="director_b", clave="prueba")
         self.client.force_login(self.jefe)
         self.url = f"{BASE}{self.r.pk}/"
         self.casa = f"{self.url}{self.a.pk}/"

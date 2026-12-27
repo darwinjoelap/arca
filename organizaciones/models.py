@@ -224,7 +224,8 @@ class Membresia(ModeloDeOrganizacion):
         verbose_name_plural = "membresías"
         ordering = ["-es_dueno", "-es_administrador", "nombre_visible", "user__username"]
         constraints = [
-            models.UniqueConstraint(fields=["user", "organizacion"], name="una_membresia_por_usuario_y_organizacion"),
+            models.UniqueConstraint(fields=["user", "organizacion"], condition=Q(activa=True),
+                                    name="una_membresia_activa_por_usuario_y_casa"),
             models.UniqueConstraint(
                 fields=["organizacion"], condition=Q(es_dueno=True), name="un_solo_dueno_por_organizacion",
             ),

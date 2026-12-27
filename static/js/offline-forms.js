@@ -31,6 +31,7 @@
     datos.tipo = form.dataset.tipo;
     datos._usuario = document.body.dataset.usuario || "";
     datos._organizacion = document.body.dataset.organizacion || "";
+    datos._membresia = document.body.dataset.membresia || "";
     // Para poder mostrar el pendiente sin conexión, sin consultar al servidor.
     datos._resumen = {
       tipo: form.dataset.tipo,

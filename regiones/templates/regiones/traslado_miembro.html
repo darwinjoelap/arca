@@ -11,6 +11,8 @@
 <label>Miembro de origen {{ form.miembro }}</label><button class="btn btn-dark mt-3 align-self-start">Revisar cuenta</button></form>{% endif %}
 {% if m %}<section class="card p-4"><h2>{{ m.nombre }} · {{ origen.nombre }} → {{ destino.nombre }}</h2>
 <p>Saldo personal · {{ usd }} USD y su equivalente histórico {{ ves }} VES</p>
+<p>{% if m.user_id %}Se conserva el usuario <strong>{{ m.user.username }}</strong> y su contraseña. Se cerrarán sus sesiones.{% else %}La ficha continuará sin acceso al sistema.{% endif %}
+Revise cada dispositivo en el origen, incluido el dominio anterior. Si falta un equipo o hay pendientes o errores, detenga el traslado.</p>
 <p>El cierre documenta la salida del saldo. El traslado genera una entrada por el mismo importe en la nueva cuenta. Ambas modalidades revocan el acceso anterior.</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="ves" value="{{ ves }}"><input type="hidden" name="usd" value="{{ usd }}">
 <div class="row g-3">{% for campo in form %}<div class="col-md-6">{{ campo.as_field_group }}</div>{% endfor %}</div>

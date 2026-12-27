@@ -84,6 +84,14 @@ def api_movimiento(request):
             codigo="otra_sesion",
         )
 
+    # Al regresar a una casa no aceptar capturas de otra etapa. Las colas
+    # anteriores sin marca se conservan para revisión si hay más de una ficha.
+    if ("_membresia" in datos and str(datos["_membresia"]) != str(request.membresia.pk)) or (
+        identificado and "_membresia" not in datos and
+        request.user.membresias.filter(organizacion=organizacion).exclude(pk=request.membresia.pk).exists()
+    ):
+        return _rechazo(409, "Revise la membresía de origen. Se conserva el pendiente.", codigo="otra_sesion")
+
     tipo = datos.get("tipo")
     if not isinstance(tipo, str) or tipo not in PERMISO_POR_TIPO:
         return _rechazo(422, "Falta indicar si es un ingreso o un egreso.")

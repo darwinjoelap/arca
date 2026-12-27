@@ -289,7 +289,7 @@ class JerarquiaTests(TestCase):
         with CaptureQueriesContext(connection) as pocas:
             self.client.get("/regional/", **CENTRO)
         for i in range(6):
-            crear_organizacion(nombre=f"Casa {i}", region=self.r, usuario_director="local", clave="prueba")
+            crear_organizacion(nombre=f"Casa {i}", region=self.r, usuario_director=f"local{i}", clave="prueba")
         with CaptureQueriesContext(connection) as muchas:
             self.client.get("/regional/", **CENTRO)
         self.assertLessEqual(len(muchas), len(pocas) + 1)

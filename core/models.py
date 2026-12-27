@@ -3,7 +3,6 @@ from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
-from django.db.models import Q
 
 
 def normalizar_usuario(username):
@@ -39,13 +38,7 @@ class UsuarioManager(BaseUserManager):
 
 
 class Usuario(AbstractUser):
-    """Cada organización tiene sus propios usuarios (como en Ordo).
-
-    - `organizacion_cuenta` + `username` es único: «maria» puede existir en
-      dos organizaciones. Se entra por el enlace de la organización (/<slug>/).
-    - Las cuentas de plataforma (superadmin de Arca) no tienen organización y
-      entran por la dirección principal.
-    - Qué puede hacer cada quien no vive aquí: vive en su `Membresia`."""
+    """Identidad de acceso única. La casa vigente y sus permisos siguen siendo locales."""
 
     username = models.CharField(
         "usuario", max_length=150, validators=[UnicodeUsernameValidator()],
@@ -78,9 +71,10 @@ class Usuario(AbstractUser):
         verbose_name = "usuario"
         verbose_name_plural = "usuarios"
         constraints = [
-            models.UniqueConstraint(fields=["organizacion_cuenta", "username"], name="usuario_unico_por_organizacion"),
             models.UniqueConstraint(
-                fields=["username"], condition=Q(organizacion_cuenta__isnull=True), name="usuario_plataforma_unico",
+                models.Func("username", template="lower(trim(%(expressions)s) COLLATE pg_unicode_fast)"),
+                name="usuario_unico_global",
+                violation_error_message="Ese nombre de usuario no está disponible.",
             ),
         ]
 

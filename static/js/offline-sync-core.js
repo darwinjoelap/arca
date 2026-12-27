@@ -52,7 +52,8 @@
     if (typeof document === "undefined") return true;
     const sesion = document.body && document.body.dataset;
     return sesion && sesion.usuario === String(registro._usuario) &&
-      sesion.organizacion === String(registro._organizacion);
+      sesion.organizacion === String(registro._organizacion) &&
+      (registro._membresia == null || sesion.membresia === String(registro._membresia));
   }
 
   function agregarPendiente(datos) {

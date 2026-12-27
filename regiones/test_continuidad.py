@@ -3,6 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 import time
 
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import OperationalError
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
@@ -143,7 +144,7 @@ class DatosCambio:
         self.r = Region.objects.create(nombre="Centro")
         self.u = Usuario.objects.create_user("jefe", password="prueba")
         AccesoRegional.objects.create(usuario=self.u, region=self.r, responsable=True)
-        self.a, self.b = [crear_organizacion(nombre=n, region=self.r, usuario_director="director",
+        self.a, self.b = [crear_organizacion(nombre=n, region=self.r, usuario_director="director"+n,
                           clave="prueba")[0] for n in ("Primera", "Segunda")]
         self.perfil = TipoMiembro.objects.create(organizacion=self.b, nombre="Miembro")
         self.m = Membresia.objects.create(organizacion=self.a, user=Usuario.objects.create_user("saliente"),
@@ -154,11 +155,14 @@ class DatosCambio:
             tipo="ingreso", monto=20, moneda="USD", tasa=self.tasa, descripcion="Inicio", fecha=hoy)
         ves, usd = saldo(self.m)
         self.datos = dict(fecha=hoy, miembro=self.m, perfil=self.perfil, confirmar=True, clave_actual="prueba",
-            usuario="entrante", motivo="Cambio", destino_fondos="Documentado", modalidad="trasladar",
+            conciliado=True, motivo="Cambio", destino_fondos="Documentado", modalidad="trasladar",
             ves=str(ves), usd=str(usd))
 
     def mover(self, **extra):
-        return trasladar(self.u, self.r, self.a, self.b, {**self.datos, **extra})
+        from .miembros import revision_cola
+        m = extra.get("miembro", self.m)
+        revision = signing.dumps(revision_cola(self.u, m, self.b), salt="arca.traslado.cola")
+        return trasladar(self.u, self.r, self.a, self.b, {**self.datos, "revision": revision, **extra})
 
 @override_settings(ALLOWED_HOSTS=[".arcadeo.app", "testserver"])
 class CambioTests(DatosCambio, TestCase):
@@ -166,8 +170,9 @@ class CambioTests(DatosCambio, TestCase):
         nuevo, _ = self.mover()
         self.m.refresh_from_db()
         self.assertFalse(self.m.activa)
-        self.assertFalse(self.m.user.is_active)
-        self.assertTrue(nuevo.user.debe_cambiar_clave)
+        self.assertTrue(self.m.user.is_active)
+        self.assertEqual(self.m.user_id, nuevo.user_id)
+        self.assertFalse(nuevo.user.debe_cambiar_clave)
         self.assertEqual(saldo(self.m), (0, 0))
         self.assertEqual(saldo(nuevo), (200, 20))
         self.assertEqual(MovimientoPersonal.objects.get(pk=self.mov.pk).organizacion, self.a)
@@ -182,6 +187,76 @@ class CambioTests(DatosCambio, TestCase):
         self.assertEqual(saldo(nuevo), (0, 0))
         self.assertEqual(saldo(self.m), (0, 0))
         self.assertEqual(TrasladoMiembro.objects.get().saldo_usd, 20)
+
+    def test_conserva_credenciales_revoca_sesion_y_admite_regreso(self):
+        from django.contrib.auth import authenticate
+        from django.test import RequestFactory
+        user = self.m.user
+        user.set_password("clave-ficticia")
+        user.save()
+        self.m.tipo.puede_registrar_egresos = True
+        self.m.tipo.save()
+        self.assertTrue(self.m.tiene_permiso("puede_registrar_egresos"))
+        self.client.force_login(user)
+        total = Usuario.objects.count()
+        nuevo, clave = self.mover()
+        self.assertIsNone(clave)
+        self.assertEqual(nuevo.user.password, user.password)
+        self.assertEqual(nuevo.user.username, user.username)
+        self.assertEqual(nuevo.user.organizacion_cuenta_id, self.b.pk)
+        self.client.get("/", HTTP_HOST="primera.arcadeo.app")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        for casa, esperado in [(self.a, None), (self.b, user)]:
+            peticion = RequestFactory().post("/")
+            peticion.organizacion_login = casa
+            self.assertEqual(authenticate(peticion, username="SALIENTE", password="clave-ficticia"), esperado)
+        from .miembros import revision_cola
+        revision = signing.dumps(revision_cola(self.u, nuevo, self.a), salt="arca.traslado.cola")
+        perfil_retorno = TipoMiembro.objects.create(
+            organizacion=self.a, nombre="Nuevo perfil", puede_registrar_egresos=False)
+        regreso, clave = trasladar(self.u, self.r, self.b, self.a, {
+            **self.datos, "miembro": nuevo, "perfil": perfil_retorno, "revision": revision})
+        self.m.refresh_from_db()
+        self.assertFalse(self.m.activa)
+        self.assertNotEqual(regreso.tipo_id, self.m.tipo_id)
+        self.assertFalse(regreso.es_administrador or regreso.es_dueno or regreso.consulta_personal_ajena)
+        self.assertFalse(regreso.tiene_permiso("puede_registrar_egresos"))
+        self.assertEqual(regreso.user_id, user.pk)
+        self.assertNotEqual(regreso.pk, self.m.pk)
+        self.assertEqual(Usuario.objects.count(), total)
+        self.assertEqual(user.membresias.filter(activa=True).get(), regreso)
+        self.assertEqual(saldo(regreso), (200, 20))
+        self.assertEqual(saldo(nuevo), (0, 0))
+        self.assertEqual(regreso.user.version_sesion, user.version_sesion + 2)
+
+    def test_impide_sustituir_usuario_o_omitir_conciliacion(self):
+        for datos in ({"conciliado": False}, {"usuario": "sustituto"}, {"revision": "alterada"}):
+            with self.assertRaises(ValidationError):
+                self.mover(**datos)
+        self.assertFalse(TrasladoMiembro.objects.exists())
+        self.assertEqual(saldo(self.m), (200, 20))
+
+    def test_revision_anterior_a_una_revocacion_no_autoriza_trasladar(self):
+        from .miembros import revision_cola
+        firma = signing.dumps(revision_cola(self.u, self.m, self.b), salt="arca.traslado.cola")
+        Usuario.objects.filter(pk=self.m.user_id).update(version_sesion=1)
+        with self.assertRaisesMessage(ValidationError, "Vuelva a conciliar"):
+            self.mover(revision=firma)
+        self.assertFalse(TrasladoMiembro.objects.exists())
+
+    def test_traslado_conserva_cambio_obligatorio_y_solo_perfil_destino(self):
+        user = self.m.user
+        user.debe_cambiar_clave = True
+        user.save()
+        self.m.tipo.puede_registrar_egresos = True
+        self.m.tipo.save()
+        self.perfil.puede_registrar_egresos = False
+        self.perfil.save()
+        nueva, clave = self.mover()
+        self.assertIsNone(clave)
+        self.assertTrue(nueva.user.debe_cambiar_clave)
+        self.assertFalse(nueva.tiene_permiso("puede_registrar_egresos"))
+        self.assertEqual(nueva.tipo, self.perfil)
 
     def test_otra_region(self):
         self.b.region = Region.objects.create(nombre="Ajena")
@@ -207,8 +282,10 @@ class CambioTests(DatosCambio, TestCase):
     def test_vista(self):
         self.client.force_login(self.u)
         url = f"/regional/miembros/{self.r.pk}/?origen={self.a.pk}&destino={self.b.pk}&miembro={self.m.pk}"
-        self.assertContains(self.client.get(url, **REG), "Saldo personal")
-        datos = {**self.datos, "miembro": self.m.pk, "perfil": self.perfil.pk}
+        previo = self.client.get(url, **REG)
+        self.assertContains(previo, "Saldo personal")
+        datos = {**self.datos, "miembro": self.m.pk, "perfil": self.perfil.pk,
+                 "revision": previo.context["form"]["revision"].value()}
         self.assertContains(self.client.post(url, datos, **REG), "Acceso inicial")
 
     def test_cuota(self):

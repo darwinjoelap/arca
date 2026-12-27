@@ -22,12 +22,19 @@ def clave_temporal():
     return "Arca-" + "".join(secrets.choice(_ALFABETO) for _ in range(10))
 
 
+@transaction.atomic
 def asignar_clave_temporal(usuario):
     """Le pone al usuario una clave temporal nueva y la devuelve en claro."""
+    if usuario.pk and not get_user_model().objects.select_for_update().filter(
+        pk=usuario.pk, organizacion_cuenta_id=usuario.organizacion_cuenta_id,
+        version_sesion=usuario.version_sesion,
+    ).exists():
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
     clave = clave_temporal()
     usuario.set_password(clave)
     usuario.debe_cambiar_clave = True
-    usuario.save()
+    usuario.save(update_fields=["password", "debe_cambiar_clave"] if usuario.pk else None)
     return clave
 
 

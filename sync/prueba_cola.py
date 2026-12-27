@@ -9,14 +9,19 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 PAGINA = b"""
-<!doctype html><body data-usuario="1" data-organizacion="10">
+<!doctype html><body data-usuario="1" data-organizacion="10" data-membresia="100">
 <script src="/cola.js"></script>
 <script>
 (async () => {
   const cola = window.ArcaOffline, sesion = document.body.dataset;
-  const fila = {uuid_cliente:"prueba", _usuario:"1", _organizacion:"10"};
+  const fila = {uuid_cliente:"prueba", _usuario:"1", _organizacion:"10", _membresia:"100"};
   const comprobar = ok => { if (!ok) throw Error(); };
   await cola.agregarPendiente(fila);
+  sesion.membresia = "200";
+  comprobar((await cola.contarPendientes()) === 0);
+  await cola.eliminarPendiente("prueba");
+  sesion.membresia = "100";
+  comprobar((await cola.contarPendientes()) === 1);
   for (const [usuario, organizacion] of [["2","10"], ["1","20"], ["",""]]) {
     Object.assign(sesion, {usuario, organizacion});
     comprobar((await cola.contarPendientes()) === 0);

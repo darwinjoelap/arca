@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="{% static 'css/arca.css' %}">
 {% block extra_head %}{% endblock %}
 </head>
-<body{% if user.is_authenticated and not inspeccion_administrativa %} data-usuario="{{ user.pk }}" data-organizacion="{{ organizacion_activa.pk|default:'' }}"{% endif %}>
+<body{% if user.is_authenticated and not inspeccion_administrativa %} data-usuario="{{ user.pk }}" data-organizacion="{{ organizacion_activa.pk|default:'' }}" data-membresia="{{ membresia_activa.pk|default:'' }}"{% endif %}>
 
 {% if inspeccion_administrativa %}
 <div class="alert alert-warning text-center rounded-0 mb-0" role="status">Inspección administrativa: acceso de solo lectura. Las operaciones de esta casa permanecen suspendidas</div>

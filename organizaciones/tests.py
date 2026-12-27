@@ -274,17 +274,19 @@ class MiembrosTests(DosOrganizacionesMixin, TestCase):
         self.assertRedirects(r, reverse("inicio"))
         self.assertFalse(Usuario.objects.get(username="ana").debe_cambiar_clave)
 
-    def test_el_mismo_usuario_puede_existir_en_dos_organizaciones(self):
-        """«beto» ya existe en B; A puede crear su propio «beto». Dentro de A no se repite."""
+    def test_usuario_reservado_en_toda_la_plataforma(self):
         self.entrar("dir_a")
         datos = {"username": "Beto", "nombre_visible": "Otro Beto", "tipo": self.tipo_a.pk, "con_acceso": "on"}
         r = self.client.post(reverse("organizaciones:miembro_crear"), datos)
-        self.assertIn("clave", r.context)
-        self.assertEqual(Usuario.objects.filter(username="beto").count(), 2)      # se guarda en minúsculas
-        self.assertEqual(Usuario.objects.get(username="beto", organizacion_cuenta=self.org_a).membresias.get().organizacion, self.org_a)
-        r = self.client.post(reverse("organizaciones:miembro_crear"), datos)
+        self.assertNotIn("clave", r.context)
         self.assertContains(r, "Ya hay alguien con ese usuario")
-        self.assertEqual(Usuario.objects.filter(username="beto").count(), 2)
+        self.assertEqual(Usuario.objects.filter(username="beto").count(), 1)
+
+    def test_actualizacion_sql_no_elude_unicidad_global(self):
+        from django.db import IntegrityError, transaction
+        Usuario.objects.create_user("Ángel", is_active=False)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Usuario.objects.filter(username="beto").update(username="ÁNGEL")
 
     def test_una_cuenta_no_cruza_a_otra_organizacion(self):
         with self.assertRaises(ValidationError):
@@ -432,8 +434,12 @@ class PanelDePlataformaTests(DosOrganizacionesMixin, TestCase):
         self.entrar("dir_b")
         self.assertNotContains(self.client.get(reverse("organizaciones:bitacora_lista")), "ENCENDIDA")
 
-    def test_crear_organizacion_crea_un_director_propio_aunque_el_nombre_exista_en_otra(self):
-        organizacion, membresia, _ = crear_organizacion(nombre="Familia C", usuario_director="ana", clave="Arca-temporal1")
+    def test_crear_organizacion_exige_un_director_unico(self):
+        from django.db import IntegrityError
+        with self.assertRaises(IntegrityError):
+            crear_organizacion(nombre="Familia C", usuario_director="ANA", clave=CLAVE)
+        self.assertFalse(Organizacion.objects.filter(nombre="Familia C").exists())
+        organizacion, membresia, _ = crear_organizacion(nombre="Familia C", usuario_director="ana_c", clave=CLAVE)
         self.assertTrue(membresia.es_dueno)
         self.assertEqual(membresia.user.organizacion_cuenta, organizacion)
         self.assertNotEqual(membresia.user, self.miembro_a.user)
@@ -650,13 +656,8 @@ class EntradaTests(DosOrganizacionesMixin, TestCase):
             self.assertEqual(intento.status_code, 200)
             self.assertNotIn("_auth_user_id", self.client.session)
 
-    def test_dos_organizaciones_con_el_mismo_usuario_no_se_mezclan(self):
-        beto_a = Usuario.objects.create_user("beto", password="Clave-de-A-123", organizacion_cuenta=self.org_a)
-        Membresia.objects.create(organizacion=self.org_a, user=beto_a, tipo=self.tipo_a)
-        self.entrar_por(self.org_a, "beto", "Clave-de-A-123")
-        self.assertEqual(self.client.session["_auth_user_id"], str(beto_a.pk))
-        self.client.logout()
-        self.entrar_por(self.org_b, "beto", "Clave-de-A-123")          # la clave de A no abre el «beto» de B
+    def test_usuario_global_no_autentica_en_otra_casa(self):
+        self.entrar_por(self.org_a, "beto")
         self.assertNotIn("_auth_user_id", self.client.session)
         self.entrar_por(self.org_b, "beto")
         self.assertEqual(self.client.session["_auth_user_id"], str(self.miembro_b.user_id))

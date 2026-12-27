@@ -29,6 +29,25 @@ class ApiMovimientoTests(LibroMixin, TestCase):
     def enviar(self, datos):
         return self.client.post(URL, data=json.dumps(datos), content_type="application/json")
 
+    def test_cola_de_otra_membresia_no_se_procesa(self):
+        self.entrar("tesorero")
+        datos = self.carga(_offline=True, _usuario=str(self.tesorero.user_id),
+                           _organizacion=str(self.org.pk), _membresia="999999")
+        self.assertEqual(self.enviar(datos).status_code, 409)
+        self.assertFalse(Movimiento.objects.exists())
+        datos["_membresia"] = str(self.tesorero.pk)
+        self.assertEqual(self.enviar(datos).status_code, 201)
+        self.assertEqual(self.enviar(datos).status_code, 200)
+
+    def test_cola_heredada_ambigua_se_conserva_al_regresar(self):
+        from organizaciones.models import Membresia
+        self.entrar("tesorero")
+        Membresia.objects.create(organizacion=self.org, user=self.tesorero.user,
+                                 tipo=self.tesorero.tipo, activa=False)
+        datos = self.carga(_offline=True, _usuario=str(self.tesorero.user_id), _organizacion=str(self.org.pk))
+        self.assertEqual(self.enviar(datos).status_code, 409)
+        self.assertFalse(Movimiento.objects.exists())
+
     def test_crea_y_es_idempotente(self):
         self.entrar("tesorero")
         datos = self.carga(_offline=True, _usuario=str(self.tesorero.user.pk), _organizacion=str(self.org.pk))
