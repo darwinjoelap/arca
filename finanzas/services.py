@@ -7,7 +7,7 @@ cambio, usan el equivalente congelado de cada movimiento: responden a
 «¿cuánto entró y salió?» con la tasa del día en que ocurrió.
 """
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -15,7 +15,7 @@ from django.db.models import Max, Sum
 from django.utils import timezone
 
 from cambio.services import SinTasaError, convertir, obtener_tasa, tasa_propia
-from organizaciones.models import Ejercicio
+from organizaciones.models import Ejercicio, Membresia
 
 from .models import Caja, Cuenta, CuotaMiembro, Movimiento, Traslado
 
@@ -107,7 +107,7 @@ def registrar_movimiento(movimiento, *, membresia, verificar_envio=False):
         )
 
     movimiento.ejercicio = ejercicio
-    movimiento.tasa = tasa
+    movimiento.tasa = movimiento.liquidacion.entrega.tasa if movimiento.operacion_fondos == 'gasto' else tasa
     movimiento.registrado_por = membresia.user
     movimiento.caja = movimiento.cuenta.caja
 
@@ -169,7 +169,7 @@ def registrar_traslado(traslado, *, usuario):
 
 def _sumas_por_cuenta(organizacion, hasta=None):
     """{cuenta_id: neto de movimientos y traslados confirmados, en la moneda de la cuenta}."""
-    qs = Movimiento.objects.filter(organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO)
+    qs = Movimiento.objects.caja_efectiva().filter(organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO)
     if hasta is not None:
         qs = qs.filter(fecha__lte=hasta)
     sumas = {}
@@ -231,7 +231,7 @@ def totales_por_caja(organizacion, desde, hasta):
     """{caja_id: {"ingreso": {"ves","usd"}, "egreso": {...}}} de lo confirmado entre dos fechas."""
     resultado = {}
     filas = (
-        Movimiento.objects.filter(
+        Movimiento.objects.ordinarios().filter(
             organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO, fecha__gte=desde, fecha__lte=hasta,
         )
         .values("caja_id", "tipo")
@@ -252,7 +252,7 @@ def totales_periodo(organizacion, desde, hasta):
         Movimiento.Tipo.EGRESO: {"ves": CERO, "usd": CERO},
     }
     filas = (
-        Movimiento.objects.filter(
+        Movimiento.objects.ordinarios().filter(
             organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO, fecha__gte=desde, fecha__lte=hasta,
         )
         .values("tipo")
@@ -291,7 +291,7 @@ def estado_cuotas(organizacion, ejercicio, hasta=None, membresia=None):
         fin = min(cuota.vigente_hasta or hasta, hasta)
         meses = _meses_entre(inicio, fin) if fin >= inicio.replace(day=1) else 0
         campo = "monto_usd" if cuota.moneda == "USD" else "monto_ves"
-        pagos = Movimiento.objects.filter(
+        pagos = Movimiento.objects.ordinarios().filter(
             organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO, tipo=Movimiento.Tipo.INGRESO,
             miembro=cuota.membresia_id, concepto=cuota.concepto_id,
             fecha__gte=inicio.replace(day=1), fecha__lte=ejercicio.fecha_fin,
@@ -344,17 +344,34 @@ def ajustar_arqueo(arqueo, *, membresia):
     return movimiento
 
 
+def _directiva(organizacion, membresia):
+    actor = Membresia.objects.select_for_update(of=("self",)).filter(
+        pk=membresia.pk, organizacion=organizacion, activa=True, user_id=membresia.user_id,
+        user__is_active=True).first()
+    if not actor or not actor.puede_administrar:
+        raise ValidationError("Se requiere administración vigente de la casa.")
+    return actor
+
+
 @transaction.atomic
-def entregar_anticipo(*, organizacion, cuenta, monto, fecha, motivo, miembro, tercero, membresia):
+def entregar_anticipo(*, organizacion, cuenta, monto, fecha, motivo, miembro, tercero, membresia, comprobante='', uuid_cliente=None):
     from .models import Anticipo
 
     _bloquear_cuentas(organizacion, cuenta)
+    membresia = _directiva(organizacion, membresia)
+    if fecha > timezone.localdate() or not cuenta.activa or not cuenta.caja.activa:
+        raise ValidationError("Revise la fecha y la cuenta de entrega.")
+    if miembro and not Membresia.objects.select_for_update().filter(organizacion=organizacion, pk=miembro.pk, activa=True).exists():
+        raise ValidationError("El miembro no está activo en esta casa.")
     if monto > saldo_cuenta(cuenta):
         raise ValidationError({"monto": "La cuenta no tiene saldo suficiente para entregar ese anticipo."})
-    entrega, _ = registrar_movimiento(Movimiento(
+    entrega, creado = registrar_movimiento(Movimiento(
+        operacion_fondos='entrega', referencia=comprobante, uuid_cliente=uuid_cliente,
         organizacion=organizacion, tipo=Movimiento.Tipo.EGRESO, fecha=fecha, cuenta=cuenta, monto=monto,
-        descripcion=f"Anticipo por rendir: {motivo}"[:200], miembro=miembro, tercero=tercero,
+        descripcion=f"Por justificar: {motivo}"[:200], miembro=miembro, tercero=tercero,
     ), membresia=membresia)
+    if not creado:
+        raise ValidationError("La entrega ya se registró. Revise el listado.")
     return Anticipo.objects.create(
         organizacion=organizacion, cuenta=cuenta, fecha=fecha, monto=monto, motivo=motivo, miembro=miembro,
         tercero=tercero, entrega=entrega, entregado_por=membresia.user,
@@ -362,36 +379,65 @@ def entregar_anticipo(*, organizacion, cuenta, monto, fecha, motivo, miembro, te
 
 
 @transaction.atomic
-def rendir_anticipo(anticipo, *, fecha, lineas, membresia):
-    """`lineas`: [(concepto o None, descripción, monto)]. Anula el egreso
-    provisional y registra en su lugar los gastos reales. Puede venir vacía:
-    no gastó nada y lo devolvió todo."""
+def rendir_anticipo(anticipo, *, fecha, lineas, membresia, recibido=CERO, devolver=False,
+                     comprobante="", version=None):
+    """Bloqueo y revisión del saldo antes de registrar gastos o una recepción real."""
     from .models import Anticipo
+    from .ajustes import PRECISION
 
-    anticipo = Anticipo.objects.select_for_update().get(pk=anticipo.pk)
-    if anticipo.estado != Anticipo.Estado.PENDIENTE:
-        raise ValidationError("Este anticipo ya no está por rendir.")
-    if fecha < anticipo.fecha:
-        raise ValidationError({"fecha": "La rendición no puede ser anterior a la entrega."})
-    if ejercicio_para(anticipo.organizacion, fecha, bloquear=True) is None:
-        raise ValidationError({"fecha": "La rendición necesita un ejercicio abierto."})
-    lineas = list(lineas)
-    if sum((monto for _, _, monto in lineas), CERO) > anticipo.monto:
+    a = Anticipo.objects.select_for_update().get(pk=anticipo.pk)
+    _bloquear_cuentas(a.organizacion, a.cuenta)
+    actor = _directiva(a.organizacion, membresia)
+    if a.estado != "pendiente" or a.entrega.estado != "confirmado":
+        raise ValidationError("La entrega ya no está pendiente.")
+    if a.entrega.ejercicio.cerrado or ejercicio_para(a.organizacion, a.fecha, bloquear=True) != a.entrega.ejercicio:
+        raise ValidationError("Ejercicio cerrado. Use los ajustes de cierre.")
+    if ejercicio_para(a.organizacion, fecha, bloquear=True) != a.entrega.ejercicio:
+        raise ValidationError("La liquidación debe pertenecer al ejercicio abierto de entrega.")
+    if fecha < a.fecha or fecha > timezone.localdate() or a.aplicaciones.filter(fecha__gt=fecha).exists():
+        raise ValidationError("Revise la fecha de la operación.")
+    if not a.cuenta.activa or not a.cuenta.caja.activa:
+        raise ValidationError("La cuenta de origen no está activa.")
+    if recibido < 0 or (recibido and (lineas or devolver)) or (a.devolver_resto and not recibido):
+        raise ValidationError("Confirme la recepción por separado.")
+    if not (recibido or lineas or devolver) or any(v <= 0 or (c and not c.activo) for c, _, v in lineas):
+        raise ValidationError("Indique gastos válidos o marque el saldo para devolución.")
+    usado = a.aplicaciones.aggregate(total=Sum("monto", default=0))["total"]
+    if usado + recibido + sum(v for _, _, v in lineas) > a.monto:
         raise ValidationError("El exceso sobre el anticipo requiere justificación y autorización específica.")
-    anticipo.entrega.transicionar(
-        Movimiento.Estado.ANULADO, membresia.user, motivo=f"Anticipo rendido el {fecha:%d/%m/%Y}: reemplazado por los gastos reales.")
-    total = CERO
-    for concepto, descripcion, monto in lineas:
-        gasto, _ = registrar_movimiento(Movimiento(
-            organizacion=anticipo.organizacion, tipo=Movimiento.Tipo.EGRESO, fecha=fecha, cuenta=anticipo.cuenta,
-            monto=monto, concepto=concepto, descripcion=descripcion, miembro=anticipo.miembro, tercero=anticipo.tercero,
-            referencia=f"Anticipo #{anticipo.pk}",
-        ), membresia=membresia)
-        anticipo.gastos.add(gasto)
-        total += monto
-    anticipo.estado, anticipo.fecha_rendicion, anticipo.gastado = Anticipo.Estado.RENDIDO, fecha, total
-    anticipo.save(update_fields=["estado", "fecha_rendicion", "gastado"])
-    return anticipo
+    # Los formularios envían el último vale observado. Una segunda petición queda obsoleta.
+    if version is not None and version != a.version_fondos:
+        raise ValidationError("La entrega cambió. Revise el detalle antes de continuar.")
+    if version is None and (usado or a.devolver_resto):
+        raise ValidationError("Actualice el detalle de la entrega.")
+    otra = "ves" if a.moneda == "USD" else "usd"
+    total = getattr(a.entrega, "monto_" + otra)
+
+    def equivalente(valor):
+        return (total * valor / a.monto).quantize(PRECISION, rounding=ROUND_HALF_UP)
+
+    for concepto, descripcion, monto in ([(None, "Reintegro recibido", recibido)] if recibido else lineas):
+        tramo = equivalente(usado + monto) - equivalente(usado)
+        movimiento = Movimiento(
+            organizacion=a.organizacion, cuenta=a.cuenta, fecha=fecha, miembro=a.miembro, tercero=a.tercero,
+            tipo="ingreso" if recibido else "egreso", concepto=concepto, descripcion=descripcion,
+            monto=monto, referencia=comprobante, liquidacion=a,
+            operacion_fondos="reintegro" if recibido else "gasto")
+        if recibido:
+            movimiento._otra, movimiento._base_historica = otra, tramo
+        else:
+            movimiento._equivalentes_entrega = (a.entrega.tasa_aplicada,
+                tramo if otra == "ves" else monto, tramo if otra == "usd" else monto)
+        registrar_movimiento(movimiento, membresia=actor)
+        if not recibido:
+            a.gastos.add(movimiento)
+        usado += monto
+    a.devolver_resto = devolver or a.devolver_resto
+    if usado == a.monto:
+        a.estado, a.fecha_rendicion = "rendido", fecha
+        a.gastado = a.gastos.aggregate(total=Sum("monto", default=0))["total"]
+    a.save(update_fields=["devolver_resto", "estado", "fecha_rendicion", "gastado"])
+    return a
 
 
 @transaction.atomic
@@ -399,9 +445,13 @@ def anular_anticipo(anticipo, *, usuario, motivo):
     from .models import Anticipo
 
     anticipo = Anticipo.objects.select_for_update().get(pk=anticipo.pk)
-    if anticipo.estado != Anticipo.Estado.PENDIENTE:
+    actor = Membresia.objects.filter(organizacion=anticipo.organizacion, user=usuario, activa=True).first()
+    if not actor:
+        raise ValidationError("Se requiere administración vigente de la casa.")
+    _directiva(anticipo.organizacion, actor)
+    if anticipo.aplicaciones.exists() or anticipo.devolver_resto or anticipo.estado != Anticipo.Estado.PENDIENTE:
         raise ValidationError("Solo se anula un anticipo que sigue por rendir.")
-    anticipo.entrega.transicionar(Movimiento.Estado.ANULADO, usuario, motivo=f"Anticipo anulado: {motivo}")
+    anticipo.entrega.transicionar(Movimiento.Estado.ANULADO, usuario, motivo=f"Anticipo anulado: {motivo}", anular_entrega=True)
     anticipo.estado = Anticipo.Estado.ANULADO
     anticipo.save(update_fields=["estado"])
     return anticipo

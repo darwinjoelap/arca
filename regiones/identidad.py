@@ -245,7 +245,7 @@ def informe(region, filtros, caps):
     financiero = {"finanzas", "movimientos"} <= caps
     eventos = Q(miembro_id__in=seleccion)
     if financiero:
-        ingresos = Movimiento.objects.filter(miembro__in=base, organizacion_id=F("miembro__organizacion_id"),
+        ingresos = Movimiento.objects.ordinarios().filter(miembro__in=base, organizacion_id=F("miembro__organizacion_id"),
             tipo="ingreso", estado="confirmado").order_by()
         eventos |= Q(miembro_id__in=ingresos.values("miembro_id"))
     historial = defaultdict(list)

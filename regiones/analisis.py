@@ -59,7 +59,7 @@ def intervalo(q, ids):
 def fondos(ids, moneda):
     cuentas = Cuenta.objects.filter(organizacion_id__in=ids, activa=True, caja__activa=True,
                                     caja__organizacion_id=F("organizacion_id"), moneda=moneda)
-    mov = Movimiento.objects.filter(organizacion_id__in=ids, cuenta__in=cuentas,
+    mov = Movimiento.objects.caja_efectiva().filter(organizacion_id__in=ids, cuenta__in=cuentas,
                                     cuenta__organizacion_id=F("organizacion_id"), estado="confirmado")
     tr = Traslado.objects.filter(organizacion_id__in=ids, estado="confirmado",
                                  cuenta_origen__organizacion_id=F("organizacion_id"),
@@ -246,7 +246,7 @@ def construir(ctx):
     ids, caps, moneda = ctx["ids"], ctx["caps"], ctx["moneda"]
     inicio, fin = ctx["desde"], ctx["hasta"]
     campo = "monto_" + moneda.lower()
-    mov = clasificar(Movimiento.objects.filter(estado="confirmado"),
+    mov = clasificar(Movimiento.objects.ordinarios().filter(estado="confirmado"),
                      casas=ids.keys(), region=ctx["region"])
     if ctx["concepto"]:
         mov = mov.filter(concepto_id=ctx["concepto"])
@@ -310,10 +310,16 @@ def construir(ctx):
     if "anticipos_cuotas" in caps:
         pendientes = ajustes.pendientes(organizacion_id__in=vigentes,
             cuenta__organizacion_id=F("organizacion_id"), cuenta__moneda=moneda).order_by("fecha", "pk")
-        anticipos = tabla("anticipos", "Pendientes de rendición", ["Casa", "Entrega", *importes("Monto")],
-                          [(ids[i], d.isoformat(), v) for i, d, v in pendientes.values_list(
-                              "organizacion_id", "fecha", "pendiente_actual")])
-        anticipos.notas = ["Pendientes actuales en moneda original de casas vigentes, sin filtro de fecha o categoría."]
+        anticipos = tabla("anticipos", "Por justificar", ["Casa", "Fecha", *importes(
+            "Entrega", "Justificado", "Recibido", "Por justificar", "Por recibir", "Pendiente")],
+            [(ids[a.organizacion_id], a.fecha.isoformat(), a.monto, a.justificado, a.reintegrado,
+              a.por_justificar, a.por_devolver, a.pendiente_actual) for a in pendientes])
+        anticipos.notas = ["Pendientes actuales en moneda original de casas vigentes, sin filtro de fecha o categoría.",
+                           "Pendiente suma lo que falta justificar y las devoluciones por recibir. No sumar a caja."]
+        if anticipos.filas:
+            resumen.notas.append(
+                f"Pendientes actuales en {moneda} · Por justificar {sum(f.celdas[5] for f in anticipos.filas):.2f}"
+                f" · Devoluciones por recibir {sum(f.celdas[6] for f in anticipos.filas):.2f}. Fuera de caja.")
         informes.append(anticipos)
         for nombre in sorted({f.celdas[0] for f in anticipos.filas}):
             avisos.append([nombre, "Anticipos pendientes de rendición", "anticipos"])

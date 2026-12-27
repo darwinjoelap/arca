@@ -45,7 +45,7 @@ def indicadores(casas, desde, hasta, moneda, permisos):
     if "finanzas" in permisos:
         mov = Movimiento.objects.filter(organizacion__in=casas, estado="confirmado")
         campo = "monto_" + moneda.lower()
-        flujos = mov.filter(fecha__range=(desde, hasta)).order_by().values("organizacion_id").annotate(
+        flujos = mov.ordinarios().filter(fecha__range=(desde, hasta)).order_by().values("organizacion_id").annotate(
             ingresos=Sum(campo, filter=Q(tipo="ingreso"), default=0),
             egresos=Sum(campo, filter=Q(tipo="egreso"), default=0))
         por_casa = {fila["organizacion_id"]: fila for fila in flujos}
@@ -57,7 +57,7 @@ def indicadores(casas, desde, hasta, moneda, permisos):
         cuentas = Cuenta.objects.filter(organizacion__in=casas, activa=True, caja__activa=True, moneda=moneda)
         saldo = cuentas.aggregate(s=Sum("saldo_inicial"))["s"]
         if saldo is not None:
-            neto = mov.filter(cuenta__in=cuentas).aggregate(
+            neto = mov.caja_efectiva().filter(cuenta__in=cuentas).aggregate(
                 i=Sum("monto", filter=Q(tipo="ingreso"), default=0),
                 e=Sum("monto", filter=Q(tipo="egreso"), default=0))
             tr = Traslado.objects.filter(organizacion__in=casas, estado="confirmado").aggregate(

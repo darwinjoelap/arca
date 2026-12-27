@@ -556,7 +556,7 @@ class ArqueoTests(LibroMixin, TestCase):
 
     def test_solo_administra_y_no_cruza_organizaciones(self):
         self.entrar("tesorero")
-        for nombre in ("finanzas:arqueo_lista", "finanzas:arqueo_nuevo", "finanzas:anticipo_lista", "finanzas:anticipo_nuevo"):
+        for nombre in ("finanzas:arqueo_lista", "finanzas:arqueo_nuevo", "finanzas:anticipo_nuevo"):
             self.assertEqual(self.client.get(reverse(nombre)).status_code, 403, nombre)
         self.entrar("dir_a")
         r = self.client.post(reverse("finanzas:arqueo_nuevo"), {"cuenta": self.cuenta_b.pk, "fecha": str(self.hoy), "contado": "1"})
@@ -576,7 +576,8 @@ def services_arqueo(org, cuenta, usuario, fecha):
 
 class AnticipoTests(LibroMixin, TestCase):
     def entregar(self, monto="40", **extra):
-        datos = {"cuenta": self.usd.pk, "fecha": str(self.hoy), "monto": monto, "miembro": self.comprador.pk, "motivo": "Mercado"}
+        from uuid import uuid4
+        datos = {"solicitud": uuid4(), "cuenta": self.usd.pk, "fecha": str(self.hoy), "monto": monto, "miembro": self.comprador.pk, "motivo": "Mercado"}
         datos.update(extra)
         return self.client.post(reverse("finanzas:anticipo_nuevo"), datos)
 
@@ -589,10 +590,14 @@ class AnticipoTests(LibroMixin, TestCase):
         luz = Concepto.objects.create(organizacion=self.org, tipo="egreso", nombre="Luz")
         r = self.client.post(reverse("finanzas:anticipo_rendir", args=[a.pk]), {
             "fecha": str(self.hoy), "concepto_0": self.c_egreso.pk, "monto_0": "25", "concepto_2": luz.pk, "monto_2": "7.50",
-            "descripcion_2": "Recibo de octubre"})
+            "version": a.version_fondos, "devolver": "on", "descripcion_2": "Recibo de octubre"})
         self.assertRedirects(r, reverse("finanzas:anticipo_detalle", args=[a.pk]))
         a.refresh_from_db()
-        self.assertEqual((a.estado, a.gastado, a.devuelto, a.entrega.estado), ("rendido", D("32.50"), D("7.50"), "anulado"))
+        self.assertEqual((a.estado, a.devolver_resto, saldo_cuenta(self.usd)), ("pendiente", True, 10))
+        self.client.post(reverse("finanzas:anticipo_rendir", args=[a.pk]), {
+            "fecha": str(self.hoy), "version": a.version_fondos, "recibido": "7.50", "confirmar": "on"})
+        a.refresh_from_db()
+        self.assertEqual((a.estado, a.gastado, a.devuelto, a.entrega.estado), ("rendido", D("32.50"), D("7.50"), "confirmado"))
         gastos = list(a.gastos.order_by("pk"))
         self.assertEqual([(g.concepto, g.monto, g.miembro, g.estado) for g in gastos],
                          [(self.c_egreso, D("25"), self.comprador, "confirmado"), (luz, D("7.50"), self.comprador, "confirmado")])
@@ -617,14 +622,15 @@ class AnticipoTests(LibroMixin, TestCase):
         self.assertContains(self.client.post(url, {"fecha": str(self.hoy), "monto_0": "5"}), "Elige un concepto o escribe el detalle")
         self.assertContains(self.client.post(url, {"fecha": str(self.hoy), "descripcion_0": "Taxi"}), "Falta el monto")
         self.assertEqual(Anticipo.objects.get().estado, "pendiente")
-        respuesta = self.client.post(url, {"fecha": str(self.hoy), "descripcion_0": "Taxi", "monto_0": "26"})
+        respuesta = self.client.post(url, {"fecha": str(self.hoy), "version": a.version_fondos, "descripcion_0": "Taxi", "monto_0": "26"})
         self.assertContains(respuesta, "autorización específica")
         a.refresh_from_db()
         self.assertEqual((a.estado, a.entrega.estado, a.gastos.count()), ("pendiente", "confirmado", 0))
         self.assertEqual(saldo_cuenta(self.usd), D("30"))
         self.entregar(monto="10")
         b = Anticipo.objects.order_by("-pk").first()
-        self.client.post(reverse("finanzas:anticipo_rendir", args=[b.pk]), {"fecha": str(self.hoy)})   # no gastó nada
+        self.client.post(reverse("finanzas:anticipo_rendir", args=[b.pk]), {"fecha": str(self.hoy), "version": b.version_fondos,
+            "recibido": "10", "confirmar": "on"})   # no gastó nada
         b.refresh_from_db()
         self.assertEqual((b.estado, b.gastado, b.gastos.count()), ("rendido", D("0"), 0))
         self.assertEqual(saldo_cuenta(self.usd), D("30"))
@@ -636,7 +642,7 @@ class AnticipoTests(LibroMixin, TestCase):
         r = self.client.post(reverse("finanzas:movimiento_anular", args=[a.entrega.pk]), {"motivo": "desde el libro"})
         self.assertRedirects(r, reverse("finanzas:anticipo_detalle", args=[a.pk]))
         self.assertEqual(Movimiento.objects.get(pk=a.entrega.pk).estado, "confirmado")
-        self.client.post(reverse("finanzas:anticipo_anular", args=[a.pk]), {"motivo": "no viajó"})
+        self.client.post(reverse("finanzas:anticipo_anular", args=[a.pk]), {"motivo": "no viajó", "sin_entrega": "on"})
         a.refresh_from_db()
         self.assertEqual((a.estado, a.entrega.estado), ("anulado", "anulado"))
         self.assertEqual(saldo_cuenta(self.usd), D("50"))
@@ -675,7 +681,7 @@ class AvisosYExportacionTests(LibroMixin, TestCase):
         inv.registrar(MovimientoInventario(organizacion=self.org, articulo=cloro, tipo="entrada", motivo="inicial",
                                            cantidad=D("3"), destino=lugar), usuario=director.user)
         respuesta = self.client.get(reverse("inicio"))
-        self.assertContains(respuesta, "1 anticipo por rendir")
+        self.assertContains(respuesta, "1 entrega por justificar")
         self.assertContains(respuesta, "1 consumible en el mínimo")
         # Quien no administra ni lleva inventario no ve ninguno de los dos.
         self.entrar("residente")

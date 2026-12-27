@@ -47,7 +47,7 @@ def ejecutado_por_concepto(presupuesto, desde, hasta):
     la moneda del presupuesto. None agrupa los movimientos sin concepto."""
     campo = "monto_usd" if presupuesto.moneda == "USD" else "monto_ves"
     filas = (
-        Movimiento.objects.filter(
+        Movimiento.objects.ordinarios().filter(
             organizacion=presupuesto.organizacion_id, caja=presupuesto.caja_id,
             estado=Movimiento.Estado.CONFIRMADO, fecha__gte=desde, fecha__lte=hasta,
         )
@@ -200,7 +200,7 @@ def estado_de_partida(organizacion, caja_id, concepto_id, fecha, excluir=None):
     campo = "monto_usd" if moneda == "USD" else "monto_ves"
     inicio = max(fecha.replace(day=1), ejercicio.fecha_inicio)
     fin = min(fin_de_mes(fecha), ejercicio.fecha_fin)
-    movimientos = Movimiento.objects.filter(
+    movimientos = Movimiento.objects.ordinarios().filter(
         organizacion=organizacion, caja_id=caja_id, concepto_id=concepto_id, tipo="egreso",
         estado=Movimiento.Estado.CONFIRMADO, fecha__gte=inicio, fecha__lte=fin,
     )

@@ -510,6 +510,8 @@ class JerarquiaTests(TestCase):
         self.assertContains(r, "Anticipos pendientes")
         self.assertContains(r, "Análisis financiero")
         self.assertEqual(len(self.consultar(informe="anticipos").context["rep"].filas), 1)
+        self.assertTrue(self.consultar("pdf/", informe="anticipos").content.startswith(b"%PDF"))
+        self.assertTrue(self.consultar("excel/", informe="anticipos").content.startswith(b"PK"))
 
     def test_cambio_intermensual_y_detalle(self):
         self.datos_analisis()

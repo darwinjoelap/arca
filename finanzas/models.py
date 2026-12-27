@@ -162,6 +162,15 @@ class Concepto(ModeloDeOrganizacion):
         super().save(*args, **kwargs)
 
 
+class Movimientos(models.QuerySet):
+    def caja_efectiva(self):
+        return self.exclude(operacion_fondos="gasto")
+
+    def ordinarios(self):
+        return self.exclude(operacion_fondos__in=("entrega", "reintegro")).exclude(
+            anticipo_entregado__provisional=True)
+
+
 class Movimiento(MontoBimonedaMixin, ModeloDeOrganizacion):
     """Un ingreso o un egreso del libro.
 
@@ -191,6 +200,11 @@ class Movimiento(MontoBimonedaMixin, ModeloDeOrganizacion):
 
     tipo = models.CharField(max_length=10, choices=Tipo.choices)
     fecha = models.DateField()
+    objects = Movimientos.as_manager()
+    operacion_fondos = models.CharField(max_length=10, blank=True, editable=False)
+    liquidacion = models.ForeignKey("Anticipo", null=True, blank=True, editable=False,
+                                     on_delete=models.PROTECT, related_name="aplicaciones")
+    diferencia_fondos = models.DecimalField(max_digits=22, decimal_places=4, default=0, editable=False)
     numero_vale = models.PositiveIntegerField("vale n.º", editable=False)
     caja = models.ForeignKey(Caja, on_delete=models.PROTECT, related_name="movimientos")
     cuenta = models.ForeignKey(Cuenta, on_delete=models.PROTECT, related_name="movimientos")
@@ -242,12 +256,17 @@ class Movimiento(MontoBimonedaMixin, ModeloDeOrganizacion):
             models.Index(fields=["cuenta", "estado"]),
         ]
 
+    def get_tipo_display(self):
+        return {"gasto": "Gasto justificado", "reintegro": "Devolución recibida",
+                "entrega": "Entrega por justificar"}.get(self.operacion_fondos, self.Tipo(self.tipo).label)
+
     def __str__(self):
         return f"{self.get_tipo_display()} #{self.numero_vale} — {self.titulo}"
 
     @property
     def titulo(self):
-        return str(self.concepto) if self.concepto_id else self.descripcion
+        titulo = str(self.concepto) if self.concepto_id else self.descripcion
+        return f"Justificado sin nueva salida · {titulo}" if self.operacion_fondos == "gasto" else titulo
 
     @property
     def nombre_persona(self):
@@ -290,16 +309,25 @@ class Movimiento(MontoBimonedaMixin, ModeloDeOrganizacion):
             if relacionado is not None and relacionado.organizacion_id != self.organizacion_id:
                 raise ValidationError("El movimiento mezcla datos de dos organizaciones.")
         if self.pk is None:
-            self.calcular_montos()
+            if self.operacion_fondos == "gasto":
+                self.tasa_aplicada, self.monto_ves, self.monto_usd = self._equivalentes_entrega
+            else:
+                self.calcular_montos()
+                if self.operacion_fondos == "reintegro":
+                    self.diferencia_fondos = getattr(self, "monto_" + self._otra) - self._base_historica
         elif self.estado == self.Estado.REGISTRADO:
             # Aún no está congelado: si corrigen la tasa, se recalcula (D-02).
             self.calcular_montos()
         super().save(*args, **kwargs)
 
     @transaction.atomic
-    def transicionar(self, nuevo_estado, usuario, motivo=None):
+    def transicionar(self, nuevo_estado, usuario, motivo=None, *, anular_entrega=False):
         """Único método que cambia `estado`."""
         self.refresh_from_db(from_queryset=Movimiento.objects.select_for_update())
+        if not anular_entrega and hasattr(self, "anticipo_entregado"):
+            raise ValidationError("Anule la entrega desde Por justificar.")
+        if self.liquidacion_id or self.anticipos_rendidos.exists():
+            raise ValidationError("No se anula de forma independiente una liquidación vinculada.")
         exigir_abierto(self.ejercicio_id, self.organizacion_id, self.fecha)
         if self.miembro_id:
             from organizaciones.models import Membresia
@@ -536,12 +564,7 @@ class Arqueo(ModeloDeOrganizacion):
 
 
 class Anticipo(ModeloDeOrganizacion):
-    """Dinero entregado a alguien para que gaste y luego rinda cuentas.
-
-    Al entregarlo sale de la cuenta con un egreso provisional («anticipo por
-    rendir»). Al rendir, ese egreso se anula y en su lugar quedan los gastos
-    reales, cada uno con su concepto: lo que sobró vuelve a la cuenta porque
-    los gastos suman menos que lo entregado (decisión A-43)."""
+    """Entrega institucional con justificaciones y devoluciones independientes."""
 
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "Por rendir"
@@ -560,6 +583,8 @@ class Anticipo(ModeloDeOrganizacion):
     entrega = models.OneToOneField("Movimiento", on_delete=models.PROTECT, related_name="anticipo_entregado")
     gastos = models.ManyToManyField("Movimiento", blank=True, related_name="anticipos_rendidos")
     fecha_rendicion = models.DateField("fecha de rendición", null=True, blank=True)
+    provisional = models.BooleanField(default=True, editable=False)
+    devolver_resto = models.BooleanField(default=False)
     gastado = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
     entregado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="anticipos_entregados")
     creado_en = models.DateTimeField(auto_now_add=True)
@@ -587,7 +612,31 @@ class Anticipo(ModeloDeOrganizacion):
     @property
     def devuelto(self):
         """Lo que volvió a la cuenta (positivo) o lo que hubo que reponerle (negativo)."""
+        if self.estado == "pendiente":
+            return getattr(self, "reintegrado", None)
         return None if self.gastado is None else self.monto - self.gastado
+
+    @property
+    def version_fondos(self):
+        return f"{self.pk}-{self.aplicaciones.order_by('-pk').values_list('pk', flat=True).first() or 0}-{int(self.devolver_resto)}"
+
+    @property
+    def por_devolver(self):
+        return self.pendiente_actual if self.devolver_resto else 0
+
+    @property
+    def por_justificar(self):
+        return self.pendiente_actual - self.por_devolver
+
+    @property
+    def situacion_visible(self):
+        if self.estado_actual == "anulado":
+            return "Anulado"
+        if not self.pendiente_actual:
+            return "Liquidado"
+        if self.devolver_resto:
+            return "Devolución pendiente"
+        return "Justificado parcialmente" if self.justificado or self.reintegrado else "Pendiente por justificar"
 
     def save(self, *args, **kwargs):
         if self.cuenta.organizacion_id != self.organizacion_id or (

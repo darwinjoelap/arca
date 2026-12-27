@@ -16,8 +16,9 @@
       {% else %}<span class="badge text-bg-secondary">Anulado</span>{% endif %}
     </div>
 
+    {% if m.diferencia_fondos %}<p>Diferencia cambiaria {{ m.diferencia_fondos }} {% if m.moneda == "USD" %}VES{% else %}USD{% endif %}</p>{% endif %}
     <p class="display-6 monto mb-1 {% if m.estado == 'anulado' %}text-muted text-decoration-line-through{% elif m.es_ingreso %}monto-ingreso{% else %}monto-egreso{% endif %}">
-      {% if m.es_ingreso %}+{% else %}−{% endif %} {{ m.moneda|simbolo }} {{ m.monto|monto }}
+      {% if m.operacion_fondos == "gasto" %}Gasto · {% elif m.es_ingreso %}+{% else %}−{% endif %} {{ m.moneda|simbolo }} {{ m.monto|monto }}
     </p>
     <p class="text-muted small mb-4">
       Equivale a {% if m.moneda == 'USD' %}Bs. {{ m.monto_ves|monto }}{% else %}$ {{ m.monto_usd|monto }}{% endif %}
@@ -41,7 +42,9 @@
   <div class="card-footer bg-transparent d-flex flex-wrap gap-2 p-3">
     <a href="{% url 'finanzas:movimiento_lista' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Movimientos</a>
     <a href="{% url 'reportes:comprobante' m.pk %}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf"></i> Comprobante</a>
-    {% if m.ejercicio.cerrado %}
+    {% if m.liquidacion_id %}
+      {% if supervisa %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'finanzas:anticipo_detalle' m.liquidacion_id %}">Por justificar</a>{% endif %}
+    {% elif m.ejercicio.cerrado %}
       {% if puede_ajustar and m.estado == 'confirmado' %}
       <a class="btn btn-arca-primary btn-sm" href="{% url 'finanzas:ajustes_cierre' m.pk %}">Ajustes de cierre</a>
       {% endif %}
@@ -58,7 +61,7 @@
   </div>
 </div>
 {% if m.ejercicio.cerrado %}<p class="text-muted mt-3">Ejercicio cerrado. El vale original permanece inalterado.</p>
-{% elif m.estado != 'anulado' %}
+{% elif m.estado != 'anulado' and not m.liquidacion_id %}
 <p class="text-muted small mt-3" style="max-width: 620px;">
   Un movimiento no se edita. Si tiene un error, se anula con su motivo y se registra de nuevo: así el libro conserva su historia.
 </p>

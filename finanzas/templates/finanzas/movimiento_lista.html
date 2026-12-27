@@ -53,13 +53,14 @@
           <td>{{ m.numero_vale }}</td>
           <td>
             <a href="{% url 'finanzas:movimiento_detalle' m.pk %}" class="fw-semibold text-decoration-none">{{ m.titulo }}</a>
+            {% if m.operacion_fondos == "reintegro" or m.operacion_fondos == "entrega" %}<div class="small">{{ m.moneda }} {{ m.monto|monto }} · Solo caja</div>{% endif %}
             {% if m.concepto and m.descripcion %}<div class="small text-muted">{{ m.descripcion }}</div>{% endif %}
             {% if m.estado == 'registrado' %}<span class="badge text-bg-warning">Por aprobar</span>{% elif m.estado == 'anulado' %}<span class="badge text-bg-secondary text-decoration-none">Anulado</span>{% endif %}
           </td>
           <td class="d-none d-md-table-cell">{{ m.nombre_persona|default:"—" }}</td>
           <td class="d-none d-lg-table-cell small">{{ m.caja.nombre }} · {{ m.cuenta.nombre }}</td>
-          <td class="text-end text-nowrap monto {% if m.estado != 'anulado' %}monto-ingreso{% endif %}">{% if m.es_ingreso %}{{ m.moneda|simbolo }} {{ m.monto|monto }}{% endif %}</td>
-          <td class="text-end text-nowrap monto {% if m.estado != 'anulado' %}monto-egreso{% endif %}">{% if not m.es_ingreso %}{{ m.moneda|simbolo }} {{ m.monto|monto }}{% endif %}</td>
+          <td class="text-end text-nowrap monto {% if m.estado != 'anulado' %}monto-ingreso{% endif %}">{% if m.es_ingreso and not m.operacion_fondos %}{{ m.moneda|simbolo }} {{ m.monto|monto }}{% endif %}</td>
+          <td class="text-end text-nowrap monto {% if m.estado != 'anulado' %}monto-egreso{% endif %}">{% if not m.es_ingreso and m.operacion_fondos != "entrega" %}{{ m.moneda|simbolo }} {{ m.monto|monto }}{% endif %}</td>
           <td class="text-end">
             {% if m.estado == 'registrado' and puede_administrar and not m.ejercicio.cerrado %}
             <form method="post" action="{% url 'finanzas:movimiento_aprobar' m.pk %}" class="d-inline">

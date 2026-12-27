@@ -312,6 +312,8 @@ class ArqueoForm(_EstiloBootstrapMixin, forms.Form):
 
 
 class AnticipoForm(_EstiloBootstrapMixin, forms.Form):
+    solicitud = forms.UUIDField(initial=uuid.uuid4, widget=forms.HiddenInput)
+    comprobante = forms.CharField(required=False, max_length=60, label="Referencia del comprobante")
     cuenta = forms.ModelChoiceField(label="Sale de la cuenta", queryset=Cuenta.objects.none(), empty_label="— Elige una cuenta —")
     fecha = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     monto = forms.DecimalField(min_value=Decimal("0.01"), max_digits=18, decimal_places=2, help_text="En la moneda de la cuenta.")
@@ -342,7 +344,13 @@ class AnticipoForm(_EstiloBootstrapMixin, forms.Form):
 class RendicionForm(_EstiloBootstrapMixin, forms.Form):
     """Rendición de un anticipo: fecha y hasta LINEAS_RENDICION gastos."""
 
-    fecha = forms.DateField(label="Fecha de la rendición", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    version = forms.CharField(widget=forms.HiddenInput)
+    comprobante = forms.CharField(required=False, max_length=60, label="Referencia del comprobante")
+    devolver = forms.BooleanField(required=False, label="Dejar todo el saldo restante pendiente de devolución")
+    recibido = forms.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"), required=False,
+                                  label="Importe recibido en la cuenta de origen")
+    confirmar = forms.BooleanField(required=False, label="Confirmo la recepción efectiva de los fondos")
+    fecha = forms.DateField(label="Fecha de la operación", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
 
     def __init__(self, *args, organizacion, **kwargs):
         super().__init__(*args, **kwargs)
@@ -372,5 +380,7 @@ class RendicionForm(_EstiloBootstrapMixin, forms.Form):
                 self.add_error(f"descripcion_{i}", "Elige un concepto o escribe el detalle.")
             else:
                 lineas.append((concepto, descripcion, monto))
+        if bool(datos.get("recibido")) != bool(datos.get("confirmar")):
+            raise forms.ValidationError("Para recibir fondos indique el importe y confirme su recepción.")
         datos["lineas"] = lineas
         return datos

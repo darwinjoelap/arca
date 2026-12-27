@@ -73,6 +73,9 @@
         </a>
         {% endif %}
 
+        <a class="nav-link {% if 'finanzas:anticipo' in vista %}active{% endif %}" href="{% url 'finanzas:anticipo_lista' %}">
+          <i class="bi bi-hourglass-split"></i> Por justificar
+        </a>
         {% if entra_al_libro %}
         <div class="arca-nav-heading">Libro de caja</div>
         {% if puede_ingresos %}
@@ -91,9 +94,6 @@
         {% if supervisa %}
         <a class="nav-link {% if 'finanzas:traslado' in vista %}active{% endif %}" href="{% url 'finanzas:traslado_lista' %}">
           <i class="bi bi-arrow-left-right"></i> Traslados
-        </a>
-        <a class="nav-link {% if 'finanzas:anticipo' in vista %}active{% endif %}" href="{% url 'finanzas:anticipo_lista' %}">
-          <i class="bi bi-hourglass-split"></i> Anticipos
         </a>
         <a class="nav-link {% if 'finanzas:arqueo' in vista %}active{% endif %}" href="{% url 'finanzas:arqueo_lista' %}">
           <i class="bi bi-calculator"></i> Arqueos

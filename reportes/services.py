@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
 
+from django.utils import timezone
 from finanzas.models import Concepto, Movimiento, Traslado
 from presupuestos.services import comparativo as comparativo_presupuesto
 from presupuestos.services import meses_del_ejercicio
@@ -43,7 +44,7 @@ def _pct(parte, total):
 
 
 def _base(organizacion, desde, hasta, caja=None):
-    qs = Movimiento.objects.filter(
+    qs = Movimiento.objects.ordinarios().filter(
         organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO, fecha__gte=desde, fecha__lte=hasta,
     )
     return qs.filter(caja=caja) if caja else qs
@@ -116,13 +117,34 @@ def estado_ingresos_egresos(organizacion, desde, hasta, caja, moneda, *, incluir
         ["RESULTADO DEL PERÍODO (ingresos − egresos)", resultado, None], TOTAL,
         tonos={1: "bien" if resultado > 0 else "mal" if resultado < 0 else ""},
     ))
+    if incluir_ajustes and desde <= timezone.localdate() <= hasta:
+        from finanzas.ajustes import pendientes
+        from finanzas.services import _sumas_por_cuenta
+        from finanzas.models import Cuenta
+
+        cuentas = Cuenta.objects.filter(organizacion=organizacion, activa=True, caja__activa=True, moneda=moneda)
+        abiertos = pendientes(organizacion=organizacion, cuenta__moneda=moneda)
+        if caja:
+            cuentas = cuentas.filter(caja=caja)
+            abiertos = abiertos.filter(cuenta__caja=caja)
+        actual = list(abiertos)
+        if actual or Movimiento.objects.filter(organizacion=organizacion, fecha__range=(desde, hasta),
+                                               cuenta__in=cuentas, liquidacion__isnull=False).exists():
+            netos = _sumas_por_cuenta(organizacion)
+            disponible = sum((c.saldo_inicial + netos.get(c.pk, CERO) for c in cuentas), CERO)
+            filas.extend([
+                Fila([f"SITUACIÓN ACTUAL · {moneda} · fuera del resultado", None, None], SECCION),
+                Fila(["Por justificar", sum((a.por_justificar for a in actual), CERO), None]),
+                Fila(["Devolución pendiente de recepción", sum((a.por_devolver for a in actual), CERO), None]),
+                Fila(["Disponible en cuentas activas", disponible, None]),
+            ])
     return Reporte(
         clave="estado", titulo="Estado de ingresos y egresos",
         subtitulo=f"{_periodo(desde, hasta)} · {_alcance(caja, moneda)}",
         columnas=[Columna("Concepto", TEXTO, 4), Columna(f"Monto ({SIMBOLO[moneda]})", MONTO, 1.6),
                   Columna("% del total", PORCENTAJE, 1)],
         filas=filas,
-        notas=["Cada movimiento se expresa con la tasa de cambio del día en que se registró.",
+        notas=["Equivalentes históricos. Los gastos justificados conservan la tasa de entrega. Las devoluciones no son ingresos.",
                "Los traslados entre cuentas no son ingresos ni egresos y no aparecen aquí."]
               + (notas_ajustes(organizacion, desde, hasta, caja) if incluir_ajustes else []),
         firmas=["Elaborado por", "Revisado por"],
@@ -319,7 +341,7 @@ def presupuesto_vs_real(presupuesto, mes):
 def _neto_hasta(cuenta, antes_de):
     """Saldo de la cuenta al cierre del día anterior a `antes_de`."""
     saldo = cuenta.saldo_inicial
-    for f in (Movimiento.objects.filter(cuenta=cuenta, estado="confirmado", fecha__lt=antes_de)
+    for f in (Movimiento.objects.caja_efectiva().filter(cuenta=cuenta, estado="confirmado", fecha__lt=antes_de)
               .values("tipo").annotate(total=Sum("monto"))):
         saldo += f["total"] if f["tipo"] == "ingreso" else -f["total"]
     t = Traslado.objects.filter(estado="confirmado", fecha__lt=antes_de)
@@ -335,7 +357,7 @@ def libro_cuenta(cuenta, desde, hasta):
     """Movimientos y traslados de la cuenta en orden, con saldo corrido, en SU moneda."""
     saldo = _neto_hasta(cuenta, desde)
     asientos = []
-    for m in (Movimiento.objects.filter(cuenta=cuenta, estado="confirmado", fecha__gte=desde, fecha__lte=hasta)
+    for m in (Movimiento.objects.caja_efectiva().filter(cuenta=cuenta, estado="confirmado", fecha__gte=desde, fecha__lte=hasta)
               .select_related("concepto", "concepto__padre", "miembro", "miembro__user")):
         asientos.append((m.fecha, 0, m.pk, str(m.numero_vale), m.titulo + (f" — {m.descripcion}" if m.concepto_id and m.descripcion else ""),
                          m.nombre_persona, m.monto if m.es_ingreso else CERO, CERO if m.es_ingreso else m.monto))

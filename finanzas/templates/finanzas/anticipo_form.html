@@ -1,15 +1,21 @@
 {% extends "base.html" %}
 {% block titulo %}Entregar anticipo — Arca{% endblock %}
-{% block titulo_topbar %}Anticipos{% endblock %}
+{% block titulo_topbar %}Por justificar{% endblock %}
 {% block contenido %}
-<a href="{% url 'finanzas:anticipo_lista' %}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Anticipos</a>
+<a href="{% url 'finanzas:anticipo_lista' %}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Por justificar</a>
 <h1 class="h3 mt-2 mb-4">Entregar anticipo</h1>
 <div class="card card-arca" style="max-width: 560px;"><div class="card-body p-4">
   <form method="post" novalidate>
     {% csrf_token %}
-    {% include "organizaciones/_form_campos.html" %}
+    {{ form.solicitud }}{{ form.solicitud.errors }}{{ form.non_field_errors }}
+    {% for campo in form.visible_fields %}
+    <div class="mb-3">
+      <label for="{{ campo.id_for_label }}" class="form-label fw-semibold">{{ campo.label }}</label>
+      {{ campo }}{{ campo.errors }}{% if campo.help_text %}<small class="form-text">{{ campo.help_text }}</small>{% endif %}
+    </div>
+    {% endfor %}
     <p class="small text-muted" id="saldo-cuenta"></p>
-    <p class="small text-muted">El dinero sale de la cuenta ahora, como «anticipo por rendir». Cuando la persona rinda, se reemplaza por lo que gastó de verdad.</p>
+    <p class="small text-muted">La entrega reduce el saldo disponible. Solo la recepción confirmada devuelve fondos a la cuenta.</p>
     <button type="submit" class="btn btn-arca-primary">Entregar</button>
     <a href="{% url 'finanzas:anticipo_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
   </form>

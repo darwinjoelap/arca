@@ -44,7 +44,7 @@ class IntegridadTests(LibroMixin, TestCase):
         with self.assertRaises(ValidationError):
             services.anular_anticipo(previo, usuario=self.director.user, motivo="Corrección")
         a.refresh_from_db()
-        self.assertEqual((a.estado, services.saldo_cuenta(self.usd)), (Anticipo.Estado.RENDIDO, 43))
+        self.assertEqual((a.estado, services.saldo_cuenta(self.usd)), (Anticipo.Estado.PENDIENTE, 40))
 
     def test_un_traslado_o_arqueo_fija_caja_y_moneda(self):
         from .forms import CuentaForm

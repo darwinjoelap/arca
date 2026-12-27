@@ -4,7 +4,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Case, DecimalField, F, Q, Sum, Value, When
+from django.db.models.functions import Coalesce
+from django.db.models import OuterRef, Subquery, Case, DecimalField, F, Q, Sum, Value, When
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
@@ -47,15 +48,28 @@ def situacion(anticipos, hasta=None):
     filtro &= Q(entrega__ajustes_cierre__pk__in=AjusteCierre.objects.exclude(
         pk__in=anulados.values("rectifica_id")).values("pk"))
     origen = "entrega__ajustes_cierre__monto"
+    # Consultas separadas para evitar multiplicar gastos por ajustes de cierre.
+    def ordinario(tipo):
+        filas = Movimiento.objects.filter(liquidacion_id=OuterRef("pk"), estado="confirmado",
+                                          organizacion_id=OuterRef("organizacion_id"), tipo=tipo)
+        if hasta:
+            filas = filas.filter(fecha__lte=hasta)
+        total = filas.order_by().values("liquidacion").annotate(s=Sum("monto")).values("s")
+        return Coalesce(Subquery(total), Value(Decimal(0)))
+
     qs = anticipos.annotate(
-        justificado=Sum(origen, filter=filtro & Q(entrega__ajustes_cierre__clase=Clase.JUSTIFICAR), default=0),
-        reintegrado=Sum(origen, filter=filtro & Q(entrega__ajustes_cierre__clase=Clase.REINTEGRAR), default=0),
+        justificado=ordinario("egreso") + Sum(origen, filter=filtro & Q(entrega__ajustes_cierre__clase=Clase.JUSTIFICAR), default=0),
+        reintegrado=ordinario("ingreso") + Sum(origen, filter=filtro & Q(entrega__ajustes_cierre__clase=Clase.REINTEGRAR), default=0),
     )
+    vigente = Q(estado="pendiente")
+    if hasta:
+        vigente |= Q(provisional=True, estado="rendido", fecha_rendicion__gt=hasta)
     return qs.annotate(
         pendiente_actual=Case(
-            When(estado="pendiente", then=F("monto") - F("justificado") - F("reintegrado")),
+            When(vigente, then=F("monto") - F("justificado") - F("reintegrado")),
             default=Value(0), output_field=DecimalField()),
     ).annotate(estado_actual=Case(
+        When(pendiente_actual__gt=0, then=Value("pendiente")),
         When(estado="pendiente", pendiente_actual=0, then=Value("rendido")),
         default=F("estado")))
 
@@ -153,7 +167,7 @@ def _origen(casa_id, pk):
         ejercicio__organizacion_id=casa_id, cuenta__organizacion_id=casa_id).first()
     if not m:
         raise PermissionDenied
-    if hasattr(m, "asignacion_personal") or m.anticipos_rendidos.exists() or hasattr(m, "arqueo_ajustado"):
+    if m.liquidacion_id or hasattr(m, "asignacion_personal") or m.anticipos_rendidos.exists() or hasattr(m, "arqueo_ajustado"):
         raise ValidationError("El movimiento está vinculado a otra operación y requiere revisión específica.")
     return m
 
@@ -203,6 +217,10 @@ def _validar(a):
     elif previos.exists():
         raise ValidationError("Ya hay una corrección aplicada a este movimiento. Requiere revisión.")
     aplicado = previos.aggregate(total=Sum("monto", default=0))["total"]
+    if anticipo:
+        aplicado += anticipo.aplicaciones.aggregate(s=Sum("monto", default=0))["s"]
+        if anticipo.devolver_resto and a.clase == Clase.JUSTIFICAR:
+            raise ValidationError("El saldo está reservado para devolución.")
     if anticipo and aplicado + a.monto > m.monto:
         raise ValidationError("El exceso sobre el anticipo requiere justificación y autorización específica.")
     if a.clase != Clase.AUMENTAR and aplicado + a.monto > m.monto:
@@ -234,6 +252,11 @@ def _efectos(a, acumulado):
         def hasta(valor):
             return (total * valor / m.monto).quantize(PRECISION, rounding=ROUND_HALF_UP)
         consumido = Decimal(0)
+        if hasattr(m, "anticipo_entregado"):
+            for pago in m.anticipo_entregado.aplicaciones.all():
+                consumido += getattr(pago, campo)
+                if campo != "monto_" + m.moneda.lower():
+                    consumido -= pago.diferencia_fondos
         for previo in previos:
             consumido += getattr(previo, campo)
             if campo != "monto_" + m.moneda.lower():

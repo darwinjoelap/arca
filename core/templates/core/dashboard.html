@@ -26,7 +26,8 @@
 
 {% if anticipos_pendientes %}
 <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2">
-  <span><i class="bi bi-cash-coin"></i> {{ anticipos_pendientes }} anticipo{{ anticipos_pendientes|pluralize }} por rendir.</span>
+  <span><i class="bi bi-cash-coin"></i> {{ anticipos_pendientes }} entrega{{ anticipos_pendientes|pluralize }} por justificar o devolver.
+    {% for moneda, valores in fondos_por_moneda.items %}<small class="d-block">{{ moneda }} · Por justificar {{ valores.0|floatformat:2 }} · Por recibir {{ valores.1|floatformat:2 }}</small>{% endfor %}</span>
   <a href="{% url 'finanzas:anticipo_lista' %}?estado=pendiente" class="btn btn-sm btn-outline-secondary">Ver</a>
 </div>
 {% endif %}

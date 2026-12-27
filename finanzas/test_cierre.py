@@ -158,6 +158,28 @@ class Flujo(DatosCierre):
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", ".arcadeo.app"])
+class ParcialAlCerrarTests(Flujo, TestCase):
+    def cerrar(self):
+        services.rendir_anticipo(self.anticipo, fecha=self.ayer, lineas=[(self.c_egreso, "", D(30))],
+                                 membresia=self.director)
+        super().cerrar()
+
+    def test_ajustes_respetan_la_parte_ya_justificada(self):
+        antes = informes.estado_ingresos_egresos(self.org, self.ayer, self.ayer, None, "USD")
+        self.assertEqual(ajustes.pendientes(organizacion=self.org).get().pendiente_actual, 70)
+        self.aprobar(self.solicitar("justificar", 50, concepto=self.c_egreso.pk))
+        self.assertEqual(ajustes.pendientes(organizacion=self.org).get().pendiente_actual, 20)
+        r = self.client.post(self.url(self.entrega), self.datos("reintegrar", 21))
+        self.assertContains(r, "autorización específica")
+        reintegro = self.aprobar(self.solicitar("reintegrar", 20))
+        self.assertEqual(reintegro.diferencia_cambio, 400)
+        self.assertEqual(services.saldo_cuenta(self.usd), 170)
+        self.assertEqual(services.saldo_cuenta(self.usd, self.ayer), 150)
+        self.assertEqual(antes, informes.estado_ingresos_egresos(self.org, self.ayer, self.ayer, None, "USD"))
+        self.assertFalse(ajustes.pendientes(organizacion=self.org).exists())
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", ".arcadeo.app"])
 class AjustesTests(Flujo, TestCase):
     def test_parciales_y_reintegro_real_con_cambio(self):
         cuenta = self.usd

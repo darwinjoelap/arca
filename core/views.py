@@ -109,7 +109,14 @@ def inicio(request):
             ).count()
         if membresia.tiene_permiso("supervisar"):
             from finanzas.ajustes import pendientes
-            contexto["anticipos_pendientes"] = pendientes(organizacion=organizacion).count()
+            fondos = list(pendientes(organizacion=organizacion).select_related("cuenta"))
+            contexto["anticipos_pendientes"] = len(fondos)
+            resumen = {}
+            for a in fondos:
+                valores = resumen.setdefault(a.moneda, [0, 0])
+                valores[0] += a.por_justificar
+                valores[1] += a.por_devolver
+            contexto["fondos_por_moneda"] = resumen
     if membresia.tiene_permiso("ver_inventario"):
         from inventario.services import resumen as resumen_inventario
         contexto["por_reponer"] = resumen_inventario(organizacion)[1]["bajo_minimo"]

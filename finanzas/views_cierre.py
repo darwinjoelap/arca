@@ -2,9 +2,11 @@
 administradores. Todo se filtra por `request.organizacion`."""
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
 from core.auditoria import registrar
 from core.mixins import SUPERVISAR, requiere_permiso
@@ -89,14 +91,22 @@ def arqueo_ajustar(request, pk):
 # --- Anticipos --------------------------------------------------------------
 
 
-@requiere_permiso(lectura=SUPERVISAR)
+def _visibles(request):
+    base = Anticipo.objects.filter(organizacion=request.organizacion)
+    if not request.membresia.tiene_permiso(SUPERVISAR) and not request.membresia.puede_administrar:
+        base = base.filter(miembro=request.membresia)
+    return ajustes.situacion(base)
+
+
+@login_required
+@require_safe
 def anticipos(request):
-    lista = ajustes.situacion(Anticipo.objects.filter(organizacion=request.organizacion)).select_related(
+    lista = _visibles(request).select_related(
         "cuenta", "miembro", "miembro__user", "entrega__ejercicio")
     estado = request.GET.get("estado", "")
     if estado in Anticipo.Estado.values:
         lista = lista.filter(estado_actual=estado)
-    pendientes = ajustes.pendientes(organizacion=request.organizacion)
+    pendientes = _visibles(request).filter(pendiente_actual__gt=0)
     por_moneda = {}
     for a in pendientes.select_related("cuenta"):
         por_moneda[a.moneda] = por_moneda.get(a.moneda, 0) + a.pendiente_actual
@@ -106,6 +116,7 @@ def anticipos(request):
 
 
 @requiere_permiso()
+@transaction.atomic
 def anticipo_nuevo(request):
     organizacion = request.organizacion
     form = AnticipoForm(request.POST or None, organizacion=organizacion)
@@ -114,14 +125,15 @@ def anticipo_nuevo(request):
         try:
             anticipo = services.entregar_anticipo(
                 organizacion=organizacion, cuenta=d["cuenta"], monto=d["monto"], fecha=d["fecha"], motivo=d["motivo"],
-                miembro=d["miembro"], tercero=d["tercero"], membresia=request.membresia)
+                miembro=d["miembro"], tercero=d["tercero"], membresia=request.membresia,
+                comprobante=d["comprobante"], uuid_cliente=d["solicitud"])
         except ValidationError as error:
             _errores_al_form(form, error)
         else:
             registrar(request, Accion.ENTREGAR_ANTICIPO, modelo="Anticipo", objeto_id=anticipo.pk,
                       descripcion=f"{anticipo.responsable} · {anticipo.moneda} {anticipo.monto:.2f} · {anticipo.motivo} · "
                       f"egreso #{anticipo.entrega.numero_vale}")
-            messages.success(request, f"Anticipo entregado a {anticipo.responsable}. Queda por rendir.")
+            messages.success(request, f"Anticipo entregado a {anticipo.responsable}. Queda por justificar.")
             return redirect("finanzas:anticipo_detalle", pk=anticipo.pk)
     return render(request, "finanzas/anticipo_form.html", {"form": form, "saldos": _saldos(organizacion)})
 
@@ -132,16 +144,20 @@ def _anticipo(request, pk):
         pk=pk, organizacion=request.organizacion)
 
 
-@requiere_permiso(lectura=SUPERVISAR)
+@login_required
+@require_safe
 def anticipo_detalle(request, pk):
-    anticipo = get_object_or_404(ajustes.situacion(Anticipo.objects.select_related("entrega__ejercicio")),
-                                 organizacion=request.organizacion, pk=pk)
+    a = get_object_or_404(_visibles(request).select_related("entrega__ejercicio"), pk=pk)
     return render(request, "finanzas/anticipo_detalle.html", {
-        "a": anticipo, "puede_ajustar": ajustes.autorizado(request.membresia), "gastos": anticipo.gastos.select_related("concepto", "concepto__padre").order_by("pk"),
+        "a": a, "puede_ajustar": ajustes.autorizado(request.membresia),
+        "gastos": a.gastos.select_related("concepto").order_by("pk"),
+        "reintegros": a.aplicaciones.filter(tipo="ingreso"),
+        "ajustes": ajustes.aprobados().filter(original=a.entrega, organizacion=request.organizacion),
     })
 
 
 @requiere_permiso()
+@transaction.atomic
 def anticipo_rendir(request, pk):
     anticipo = _anticipo(request, pk)
     if anticipo.entrega.ejercicio.cerrado:
@@ -150,24 +166,35 @@ def anticipo_rendir(request, pk):
     if anticipo.estado != Anticipo.Estado.PENDIENTE:
         messages.info(request, "Este anticipo ya no está por rendir.")
         return redirect("finanzas:anticipo_detalle", pk=pk)
-    form = RendicionForm(request.POST or None, organizacion=request.organizacion)
+    def formulario(modo):
+        return RendicionForm(request.POST if request.method == "POST" and modo == accion else None,
+                             organizacion=request.organizacion, auto_id=modo + "_%s",
+                             initial={"version": anticipo.version_fondos})
+
+    accion = "r" if request.POST.get("recibido") or request.POST.get("confirmar") else "g"
+    formularios = [(modo, formulario(modo)) for modo in "gr"]
+    form = dict(formularios)[accion]
     if request.method == "POST" and form.is_valid():
         try:
             services.rendir_anticipo(anticipo, fecha=form.cleaned_data["fecha"], lineas=form.cleaned_data["lineas"],
-                                     membresia=request.membresia)
+                                     membresia=request.membresia, version=form.cleaned_data["version"],
+                                     recibido=form.cleaned_data["recibido"] or services.CERO,
+                                     devolver=form.cleaned_data["devolver"], comprobante=form.cleaned_data["comprobante"])
         except ValidationError as error:
             _errores_al_form(form, error)
         else:
             anticipo.refresh_from_db()
             registrar(request, Accion.RENDIR_ANTICIPO, modelo="Anticipo", objeto_id=anticipo.pk,
                       descripcion=f"{anticipo.responsable} · entregado {anticipo.moneda} {anticipo.monto:.2f} · "
-                      f"gastado {anticipo.gastado:.2f} · {len(form.cleaned_data['lineas'])} gasto(s)")
-            messages.success(request, "Anticipo rendido. Los gastos ya están en el libro, cada uno con su concepto.")
+                      f"{len(form.cleaned_data['lineas'])} gasto(s) · recibido {form.cleaned_data['recibido'] or 0} · "
+                      f"devolución pendiente {anticipo.devolver_resto}")
+            messages.success(request, "Operación registrada. Consulte el saldo pendiente.")
             return redirect("finanzas:anticipo_detalle", pk=pk)
-    return render(request, "finanzas/anticipo_rendir.html", {"form": form, "a": anticipo})
+    return render(request, "finanzas/anticipo_rendir.html", {"form": form, "formularios": formularios, "a": _visibles(request).get(pk=pk)})
 
 
 @requiere_permiso()
+@transaction.atomic
 def anticipo_anular(request, pk):
     anticipo = _anticipo(request, pk)
     if anticipo.entrega.ejercicio.cerrado:
@@ -179,6 +206,8 @@ def anticipo_anular(request, pk):
     form = AnularForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
+            if request.POST.get("sin_entrega") != "on":
+                raise ValidationError("Confirme que no se llegó a entregar el dinero.")
             services.anular_anticipo(anticipo, usuario=request.user, motivo=form.cleaned_data["motivo"])
         except ValidationError as error:
             _errores_al_form(form, error)
