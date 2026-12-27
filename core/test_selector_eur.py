@@ -15,7 +15,7 @@ class SelectorEuroTests(LibroMixin, TestCase):
         self.entrar("dir_a")
         self.url = reverse("inicio")
 
-    def test_tres_modos_y_cajas_sin_alterar_el_libro(self):
+    def test_selectores_y_cajas_sin_alterar_el_libro(self):
         self.tasa.valor = Decimal("300")
         self.tasa.save()
         ReferenciaEuro.objects.create(fecha=self.hoy, valor=350)
@@ -25,27 +25,51 @@ class SelectorEuroTests(LibroMixin, TestCase):
         self.mov("egreso", "10")
         antes = list(Movimiento.objects.values())
         r = self.client.get(self.url)
-        self.assertContains(r, 'data-usd="$ 100,00" data-ves="Bs. 30.000,00" data-eur="Bs. 35.000,00"', count=3)
-        self.assertContains(r, 'data-eur="Bs. 21.000,00"', count=2)
-        self.assertContains(r, 'data-eur="Bs. 3.500,00"', count=2)
+        self.assertContains(r, 'data-usd="$ 100,00" data-ves="Bs. 30.000,00" data-eur-usd="$ 100,00" data-eur-ves="Bs. 35.000,00"', count=3)
+        self.assertContains(r, 'data-eur-ves="Bs. 21.000,00"', count=2)
+        self.assertContains(r, 'data-eur-ves="Bs. 3.500,00"', count=2)
         self.assertContains(r, "BCV EUR/VES · " + self.hoy.strftime("%d/%m/%Y"))
         self.assertEqual(antes, list(Movimiento.objects.values()))
+
+    def test_fondos_mixtos_general_y_por_caja(self):
+        self.usd.saldo_inicial = Decimal("100")
+        self.usd.save()
+        self.ves.saldo_inicial = Decimal("100000")
+        self.ves.save()
+        self.tasa.valor = Decimal("949.2226")
+        self.tasa.save()
+        ReferenciaEuro.objects.create(fecha=self.hoy, valor=Decimal("1012.8300"))
+        otra = Caja.objects.create(organizacion=self.org, nombre="Otra")
+        Cuenta.objects.create(organizacion=self.org, caja=otra, nombre="Adicional", moneda="USD")
+        r = self.client.get(self.url)
+        self.assertContains(r, 'data-usd="$ 205,35" data-ves="Bs. 194.922,26" '
+                            'data-eur-usd="$ 198,73" data-eur-ves="Bs. 201.283,00"', count=3)
+        self.assertContains(r, "949,2226")
+        self.assertContains(r, "1.012,8300")
+
+    def test_mes_mixto_respeta_equivalentes_y_valora_originales(self):
+        self.mov("ingreso", "100")
+        self.mov("ingreso", "100000", cuenta=self.ves)
+        ReferenciaEuro.objects.create(fecha=self.hoy, valor=Decimal("1012.8300"))
+        r = self.client.get(self.url)
+        self.assertContains(r, 'data-usd="$ 1.100,00" data-ves="Bs. 110.000,00" '
+                            'data-eur-usd="$ 198,73" data-eur-ves="Bs. 201.283,00"')
 
     def test_sin_referencia_o_invalida(self):
         for fecha, valor in [(None, None), (self.hoy, 0)]:
             if fecha:
                 ReferenciaEuro.objects.create(fecha=fecha, valor=valor)
             r = self.client.get(self.url)
-            self.assertContains(r, 'disabled>Ver en Bs. tasa EUR')
+            self.assertContains(r, 'data-ver-tasa="eur" disabled>Euro')
             self.assertContains(r, "Tasa EUR no disponible")
-            self.assertNotContains(r, 'data-eur="Bs.')
+            self.assertNotContains(r, 'data-eur-ves="Bs.')
 
     def test_ultima_vigente_y_precision(self):
         ayer = self.hoy - timedelta(days=1)
         ReferenciaEuro.objects.create(fecha=ayer, valor=350)
         self.mov("ingreso", "0.15", cuenta=self.ves)
         r = self.client.get(self.url)
-        self.assertContains(r, 'data-eur="Bs. 0,53"')
+        self.assertContains(r, 'data-eur-ves="Bs. 0,15"')
         self.assertContains(r, "BCV EUR/VES · " + ayer.strftime("%d/%m/%Y"))
         self.assertContains(r, "no es de hoy")
 
@@ -56,11 +80,11 @@ class SelectorEuroTests(LibroMixin, TestCase):
         ReferenciaEuro.objects.create(fecha=manana + timedelta(days=1), valor=500)
         ReferenciaEuro.objects.create(fecha=manana, valor=350)
         r = self.client.get(self.url)
-        self.assertContains(r, 'data-ves="Bs. 5.000,00" data-eur="Bs. 17.500,00"')
+        self.assertContains(r, 'data-ves="Bs. 5.000,00" data-eur-usd="$ 50,00" data-eur-ves="Bs. 17.500,00"')
         self.assertContains(r, "próxima fecha valor")
         ReferenciaEuro.objects.create(fecha=self.hoy, valor=250)
         r = self.client.get(self.url)
-        self.assertContains(r, 'data-ves="Bs. 5.000,00" data-eur="Bs. 12.500,00"')
+        self.assertContains(r, 'data-ves="Bs. 5.000,00" data-eur-usd="$ 50,00" data-eur-ves="Bs. 12.500,00"')
         self.assertNotContains(r, "próxima fecha valor")
 
     def test_dolar_proximo_solo_para_saldos(self):
@@ -77,4 +101,4 @@ class SelectorEuroTests(LibroMixin, TestCase):
     def test_sin_permiso_no_hay_selector(self):
         ReferenciaEuro.objects.create(fecha=self.hoy, valor=350)
         self.entrar("residente")
-        self.assertNotContains(self.client.get(self.url), "Ver en Bs. tasa EUR")
+        self.assertNotContains(self.client.get(self.url), "Moneda de visualización")

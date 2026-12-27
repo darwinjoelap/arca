@@ -17,15 +17,15 @@ def monto(valor, decimales=2):
 
 
 @register.simple_tag
-def importe_panel(usd, ves, euro):
-    """La referencia parte del nominal USD, sin redondear a céntimos antes de multiplicar."""
-    referencia = ""
-    if euro:
-        with localcontext() as ctx:
-            ctx.prec = 50
-            referencia = "Bs. " + monto(usd * euro.valor)
-    return format_html('<span data-usd="$ {}" data-ves="Bs. {}" data-eur="{}"></span>',
-                       monto(usd), monto(ves), referencia)
+def importe_panel(datos):
+    with localcontext() as ctx:
+        ctx.prec = 50
+        return format_html(
+            '<span data-usd="$ {}" data-ves="Bs. {}" data-eur-usd="{}" data-eur-ves="{}"></span>',
+            monto(datos["usd"]), monto(datos["ves"]),
+            "$ " + monto(datos["eur_usd"]) if "eur_usd" in datos else "",
+            "Bs. " + monto(datos["eur_ves"]) if "eur_ves" in datos else "",
+        )
 
 
 @register.filter

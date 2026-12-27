@@ -8,18 +8,32 @@
     <p class="text-muted small text-uppercase fw-semibold mb-1">{{ membresia_activa.rol_visible }} · {{ organizacion_activa.nombre }}</p>
     <h1 class="h3 mb-0">Hola, {{ membresia_activa.nombre }}</h1>
   </div>
-  {% if ve_saldos and saldos.convertible %}
-  <div>
-  <div class="btn-group" role="group" aria-label="Moneda en la que se muestran los montos">
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="usd">Ver en USD</button>
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="ves">Ver en Bs.</button>
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="eur" aria-describedby="aviso-eur"{% if not euro_panel %} disabled{% endif %}>Ver en Bs. tasa EUR</button>
-  </div>
-  <small class="d-block mt-1 text-muted" id="aviso-eur">{% if euro_panel %}Tasa EUR · Solo referencial{% else %}Tasa EUR no disponible para hoy{% endif %}</small>
+  {% if ve_saldos %}
+  <div class="d-flex flex-wrap gap-3">
+    <div>
+      <span class="small d-block mb-1" id="titulo-moneda">Moneda de visualización</span>
+      <div class="btn-group" role="group" aria-labelledby="titulo-moneda">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="usd">USD</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="ves">Bs.</button>
+      </div>
+    </div>
+    <div>
+      <span class="small d-block mb-1" id="titulo-tasa">Tasa de referencia</span>
+      <div class="btn-group" role="group" aria-labelledby="titulo-tasa">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-tasa="usd"{% if not tasa %} disabled{% endif %}>Dólar</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-tasa="eur"{% if not euro_panel %} disabled{% endif %}>Euro</button>
+      </div>
+    </div>
   </div>
   {% endif %}
 </div>
-
+{% if ve_saldos %}
+<p class="small text-muted mb-2" aria-live="polite">
+  {% if not euro_panel %}Tasa EUR no disponible. {% endif %}{% if not tasa %}Tasa USD no disponible. {% endif %}
+  <span data-nota-usd>Ingresos y egresos con sus equivalentes contables registrados.</span>
+  <span data-nota-eur hidden>Valoración referencial de saldos, ingresos y egresos desde su moneda original.</span>
+</p>
+{% endif %}
 {% include "cambio/referencias.html" with panel=True %}
 {% if por_aprobar %}
 <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -70,28 +84,50 @@
 {% block extra_scripts %}
 <script>
 (function () {
-  // La elección solo cambia cifras precalculadas del panel.
-  var CLAVE = "arca-moneda";
-  var moneda = "{{ moneda_inicial|lower }}";
-  try { moneda = localStorage.getItem(CLAVE) || moneda; } catch (e) {}
-  var eurDisponible = document.querySelector('[data-ver-moneda="eur"]:enabled');
-  if (moneda === "eur" && !eurDisponible) moneda = "{{ moneda_inicial|lower }}";
-  if (!["usd", "ves", "eur"].includes(moneda)) moneda = "usd";
+  const leer = clave => {
+    try { return localStorage.getItem(clave); } catch (e) { return null; }
+  };
+  const guardar = (clave, valor) => {
+    try { localStorage.setItem(clave, valor); } catch (e) {}
+  };
+  const anterior = leer("arca-moneda");
+  // La opción EUR anterior equivalía a bolívares con referencia euro.
+  const inicial = anterior === "eur" ? "ves" : anterior || "{{ moneda_inicial|lower }}";
+  let moneda = inicial === "ves" ? "ves" : "usd";
+  const preferida = anterior === "eur" ? "eur" : leer("arca-tasa");
+  if (anterior === "eur") {
+    guardar("arca-tasa", "eur");
+    guardar("arca-moneda", "ves");
+  }
+  const hayEuro = document.querySelector('[data-ver-tasa="eur"]:enabled');
+  const hayDolar = document.querySelector('[data-ver-tasa="usd"]:enabled');
+  let tasa = hayEuro && (preferida === "eur" || !hayDolar) ? "eur" : "usd";
 
   function pintar() {
-    document.querySelectorAll("[data-nota-eur]").forEach(function (el) { el.hidden = moneda !== "eur"; });
-    document.querySelectorAll("[data-nota-usd]").forEach(function (el) { el.hidden = moneda === "eur"; });
-    document.querySelectorAll("[data-usd]").forEach(function (el) { el.textContent = el.dataset[moneda]; });
-    document.querySelectorAll("[data-ver-moneda]").forEach(function (b) {
-      var activo = b.dataset.verMoneda === moneda;
+    const euro = tasa === "eur";
+    document.querySelectorAll("[data-nota-eur]").forEach(el => el.hidden = !euro);
+    document.querySelectorAll("[data-nota-usd]").forEach(el => el.hidden = euro);
+    document.querySelectorAll("[data-usd]").forEach(el => {
+      el.textContent = el.getAttribute("data-" + (euro ? "eur-" : "") + moneda);
+    });
+    document.querySelectorAll("[data-parte]").forEach(el => {
+      el.style.width = (euro ? el.dataset.parteEur : el.dataset.parte) + "%";
+    });
+    document.querySelectorAll("[data-ver-moneda], [data-ver-tasa]").forEach(b => {
+      const activo = !b.disabled && (b.dataset.verMoneda === moneda || b.dataset.verTasa === tasa);
       b.classList.toggle("active", activo);
       b.setAttribute("aria-pressed", activo);
     });
   }
-  document.querySelectorAll("[data-ver-moneda]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      moneda = b.dataset.verMoneda;
-      try { localStorage.setItem(CLAVE, moneda); } catch (e) {}
+  document.querySelectorAll("[data-ver-moneda], [data-ver-tasa]").forEach(b => {
+    b.addEventListener("click", () => {
+      if (b.dataset.verMoneda) {
+        moneda = b.dataset.verMoneda;
+        guardar("arca-moneda", moneda);
+      } else {
+        tasa = b.dataset.verTasa;
+        guardar("arca-tasa", tasa);
+      }
       pintar();
     });
   });

@@ -1,3 +1,6 @@
+from decimal import Decimal, localcontext
+
+from django.db.models import Sum
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -35,6 +38,48 @@ def instalar(request):
 def salud(request):
     """Health check de la plataforma. Sin base de datos ni sesión a propósito."""
     return HttpResponse("ok", content_type="text/plain")
+
+
+def _valorar(usd, ves, referencia):
+    """Convertir únicamente el tramo ajeno a la moneda de destino."""
+    with localcontext() as ctx:
+        ctx.prec = 50
+        return usd + ves / referencia.valor, ves + usd * referencia.valor
+
+
+def _saldos_panel(organizacion, dolar, euro):
+    # Sin tasa, el servicio separa los saldos nativos sin convertir cada cuenta.
+    saldos = resumen_saldos(organizacion)
+    saldos["convertible"] = bool(dolar or euro)
+    for grupo in [saldos, *saldos["cajas"]]:
+        usd, ves = grupo["usd"], grupo["ves"]
+        if dolar:
+            grupo["usd"], grupo["ves"] = _valorar(usd, ves, dolar)
+        if euro:
+            grupo["eur_usd"], grupo["eur_ves"] = _valorar(usd, ves, euro)
+    return saldos
+
+
+def _referencia_mes(organizacion, inicio, hoy, vistas, euro):
+    """Los equivalentes históricos permanecen en usd/ves. EUR parte del importe original."""
+    filas = Movimiento.objects.ordinarios().filter(
+        organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO, fecha__range=(inicio, hoy)
+    ).values("caja_id", "tipo", "moneda").annotate(total=Sum("monto"))
+    importes = {}
+    for fila in filas:
+        for caja in (None, fila["caja_id"]):
+            clave = (caja, fila["tipo"], fila["moneda"])
+            importes[clave] = importes.get(clave, Decimal(0)) + fila["total"]
+    for vista in vistas:
+        caja = vista["caja"].pk if vista["caja"] else None
+        for tipo, valores in vista["mes"].items():
+            usd = importes.get((caja, tipo, "USD"), Decimal(0))
+            ves = importes.get((caja, tipo, "VES"), Decimal(0))
+            valores["eur_usd"], valores["eur_ves"] = _valorar(usd, ves, euro)
+
+
+def _parte(importe, total):
+    return f"{min(importe / abs(total) * 100, Decimal(100)):.1f}" if total and importe > 0 else "0"
 
 
 @login_required
@@ -75,9 +120,8 @@ def inicio(request):
         "moneda_inicial": organizacion.moneda_base,
     }
     if ve_saldos:
-        if tasa and euro:
-            contexto["euro_panel"] = euro
-        saldos = resumen_saldos(organizacion, tasa)
+        contexto["euro_panel"] = euro
+        saldos = _saldos_panel(organizacion, tasa, euro)
         inicio_mes = hoy.replace(day=1)
         recientes = (
             Movimiento.objects.filter(organizacion=organizacion)
@@ -96,20 +140,24 @@ def inicio(request):
         }]
         if len(saldos["cajas"]) > 1:
             del_mes = totales_por_caja(organizacion, inicio_mes, hoy)
-            vacio = {"ingreso": {"ves": 0, "usd": 0}, "egreso": {"ves": 0, "usd": 0}}
             total = abs(saldos["usd"]) if saldos["convertible"] else 0
             for bloque in saldos["cajas"]:
-                bloque["mes"] = del_mes.get(bloque["caja"].pk, vacio)
-                # Qué parte del total es esta caja (solo si se puede sumar y es positivo).
-                bloque["parte"] = (
-                    f"{min(max(float(bloque['usd'] / total * 100), 0), 100):.1f}" if total and bloque["usd"] > 0 else "0"
-                )
+                bloque["mes"] = del_mes.get(bloque["caja"].pk) or {
+                    tipo: {"ves": 0, "usd": 0} for tipo in ("ingreso", "egreso")}
+                bloque["parte"] = _parte(bloque["usd"], total)
+                if euro:
+                    bloque["parte_eur"] = _parte(bloque["eur_usd"], saldos["eur_usd"])
                 vistas.append({
                     "clave": f"caja-{bloque['caja'].pk}", "nombre": bloque["caja"].nombre, "caja": bloque["caja"],
                     "usd": bloque["usd"], "ves": bloque["ves"], "mes": bloque["mes"], "bloques": [bloque],
                     "ultimos": recientes.filter(caja=bloque["caja"])[:8],
                 })
             contexto["por_caja"] = saldos["cajas"]
+        if euro:
+            for vista in vistas:
+                grupo = vista["bloques"][0] if vista["caja"] else saldos
+                vista.update(eur_usd=grupo["eur_usd"], eur_ves=grupo["eur_ves"])
+            _referencia_mes(organizacion, inicio_mes, hoy, vistas, euro)
         contexto["vistas"] = vistas
         if membresia.puede_administrar:
             contexto["por_aprobar"] = Movimiento.objects.filter(
