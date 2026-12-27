@@ -10,8 +10,8 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from finanzas.models import Movimiento
-from cambio.bcv import referencias_panel
-from finanzas.services import resumen_saldos, tasa_vigente, totales_periodo, totales_por_caja
+from cambio.bcv import referencia_casa
+from finanzas.services import resumen_saldos, totales_periodo, totales_por_caja
 from organizaciones.models import Ejercicio, Membresia, Organizacion
 
 from .auditoria import registrar
@@ -47,21 +47,17 @@ def _valorar(usd, ves, referencia):
         return usd + ves / referencia.valor, ves + usd * referencia.valor
 
 
-def _saldos_panel(organizacion, dolar, euro):
-    # Sin tasa, el servicio separa los saldos nativos sin convertir cada cuenta.
+def _saldos_panel(organizacion, tasa):
     saldos = resumen_saldos(organizacion)
-    saldos["convertible"] = bool(dolar or euro)
-    for grupo in [saldos, *saldos["cajas"]]:
-        usd, ves = grupo["usd"], grupo["ves"]
-        if dolar:
-            grupo["usd"], grupo["ves"] = _valorar(usd, ves, dolar)
-        if euro:
-            grupo["eur_usd"], grupo["eur_ves"] = _valorar(usd, ves, euro)
+    saldos["convertible"] = bool(tasa)
+    if tasa:
+        for grupo in [saldos, *saldos["cajas"]]:
+            grupo["usd"], grupo["ves"] = _valorar(grupo["usd"], grupo["ves"], tasa)
     return saldos
 
 
 def _referencia_mes(organizacion, inicio, hoy, vistas, euro):
-    """Los equivalentes históricos permanecen en usd/ves. EUR parte del importe original."""
+    """Valora solo la proyección del panel. EUR parte del importe original."""
     filas = Movimiento.objects.ordinarios().filter(
         organizacion=organizacion, estado=Movimiento.Estado.CONFIRMADO, fecha__range=(inicio, hoy)
     ).values("caja_id", "tipo", "moneda").annotate(total=Sum("monto"))
@@ -75,7 +71,7 @@ def _referencia_mes(organizacion, inicio, hoy, vistas, euro):
         for tipo, valores in vista["mes"].items():
             usd = importes.get((caja, tipo, "USD"), Decimal(0))
             ves = importes.get((caja, tipo, "VES"), Decimal(0))
-            valores["eur_usd"], valores["eur_ves"] = _valorar(usd, ves, euro)
+            valores["usd"], valores["ves"] = _valorar(usd, ves, euro)
 
 
 def _parte(importe, total):
@@ -98,30 +94,20 @@ def inicio(request):
         suspendida = propias.select_related("organizacion").first()
         return render(request, "core/sin_organizacion.html", {"suspendida": suspendida.organizacion if suspendida else None})
 
-    hoy = timezone.localdate()
-    referencias = referencias_panel(hoy)
-    por_moneda = dict(referencias)
-    usd, euro = por_moneda["USD"], por_moneda["EUR"]
-    tasa, tasa_exacta = tasa_vigente(organizacion)
-    # La preferencia local se conserva. Un anuncio del BCV solo valora el panel.
-    if usd and usd.fecha > hoy and (not tasa or (not tasa_exacta and not tasa.organizacion_id)):
-        tasa, tasa_exacta = usd, False
+    tasa, hoy = referencia_casa(request)
     membresia = request.membresia
     ve_saldos = membresia.tiene_permiso("puede_ver_movimientos")  # director y administradores incluidos
 
     contexto = {
         "ejercicio_activo": Ejercicio.objects.filter(organizacion=organizacion, activo=True).first(),
         "tasa": tasa,
-        "tasa_exacta": tasa_exacta,
-        "referencias_bcv": referencias,
-        "fecha_bcv": hoy,
+        "es_euro": organizacion.referencia_bcv == "EUR",
         "total_miembros": Membresia.objects.filter(organizacion=organizacion, activa=True).count(),
         "ve_saldos": ve_saldos,
         "moneda_inicial": organizacion.moneda_base,
     }
     if ve_saldos:
-        contexto["euro_panel"] = euro
-        saldos = _saldos_panel(organizacion, tasa, euro)
+        saldos = _saldos_panel(organizacion, tasa)
         inicio_mes = hoy.replace(day=1)
         recientes = (
             Movimiento.objects.filter(organizacion=organizacion)
@@ -145,19 +131,14 @@ def inicio(request):
                 bloque["mes"] = del_mes.get(bloque["caja"].pk) or {
                     tipo: {"ves": 0, "usd": 0} for tipo in ("ingreso", "egreso")}
                 bloque["parte"] = _parte(bloque["usd"], total)
-                if euro:
-                    bloque["parte_eur"] = _parte(bloque["eur_usd"], saldos["eur_usd"])
                 vistas.append({
                     "clave": f"caja-{bloque['caja'].pk}", "nombre": bloque["caja"].nombre, "caja": bloque["caja"],
                     "usd": bloque["usd"], "ves": bloque["ves"], "mes": bloque["mes"], "bloques": [bloque],
                     "ultimos": recientes.filter(caja=bloque["caja"])[:8],
                 })
             contexto["por_caja"] = saldos["cajas"]
-        if euro:
-            for vista in vistas:
-                grupo = vista["bloques"][0] if vista["caja"] else saldos
-                vista.update(eur_usd=grupo["eur_usd"], eur_ves=grupo["eur_ves"])
-            _referencia_mes(organizacion, inicio_mes, hoy, vistas, euro)
+        if tasa and contexto["es_euro"]:
+            _referencia_mes(organizacion, inicio_mes, hoy, vistas, tasa)
         contexto["vistas"] = vistas
         if membresia.puede_administrar:
             contexto["por_aprobar"] = Movimiento.objects.filter(

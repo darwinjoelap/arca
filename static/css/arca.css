@@ -202,7 +202,24 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: var(--arca-ink-900
   padding: 0 1.25rem;
 }
 
+.arca-bcv {
+  flex: none;
+  color: var(--arca-ink-900);
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+}
+.arca-bcv small { display: block; color: var(--bs-secondary-color); }
+.arca-bcv b { color: #865919; }
+@media (max-width: 575px) {
+  .arca-topbar { gap: .4rem; padding-inline: .5rem; }
+  .arca-bcv { font-size: .75rem; }
+}
+
 .arca-topbar-title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 700;
   color: var(--arca-ink-900);
   font-size: 1.05rem;

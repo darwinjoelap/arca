@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load static %}
+{% load static arca %}
 <html lang="es-ve" data-bs-theme="light">
 <head>
 <meta charset="UTF-8">
@@ -191,6 +191,13 @@
         <i class="bi bi-list fs-4"></i>
       </button>
       <p class="arca-topbar-title mb-0">{% block titulo_topbar %}{% endblock %}</p>
+      {% if organizacion_activa %}
+      {% tasa_barra request as bcv %}
+      <div class="arca-bcv ms-auto text-end">
+        <strong>BCV {{ organizacion_activa.referencia_bcv }}{% if bcv.0 %} · Bs. {{ bcv.0.valor|monto:4 }}{% endif %}</strong>
+        <small>{% if bcv.0 %}{% if bcv.0.fecha > bcv.1 %}<b>Próxima</b> · {% elif bcv.0.fecha < bcv.1 %}<b>Desactualizada</b> · {% endif %}{{ bcv.0.fecha|date:"d/m/Y" }}{% else %}No disponible{% endif %}</small>
+      </div>
+      {% endif %}
       <button type="button" id="arca-offline-boton" class="btn btn-sm btn-outline-warning d-none ms-auto align-items-center gap-2"
               data-bs-toggle="modal" data-bs-target="#arcaPendientes"
               title="Registros guardados en este teléfono que esperan conexión para enviarse.">

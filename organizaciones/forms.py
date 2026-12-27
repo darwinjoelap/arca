@@ -28,7 +28,7 @@ class OrganizacionForm(_EstiloBootstrapMixin, forms.ModelForm):
 
     class Meta:
         model = Organizacion
-        fields = ["nombre", "rif", "direccion", "telefono", "email", "moneda_base", "requiere_aprobacion_egresos"]
+        fields = ["nombre", "rif", "direccion", "telefono", "email", "moneda_base", "referencia_bcv", "requiere_aprobacion_egresos"]
         widgets = {"direccion": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *args, **kwargs):

@@ -55,6 +55,11 @@ class Organizacion(models.Model):
     direccion = models.TextField("dirección", blank=True)
     telefono = models.CharField("teléfono", max_length=30, blank=True)
     email = models.EmailField("correo", blank=True)
+    referencia_bcv = models.CharField(
+        "tasa de referencia", max_length=3, choices=[("USD", "Dólar BCV"), ("EUR", "Euro BCV")],
+        default="USD", db_default="USD",
+        help_text="Solo para la barra y el panel de esta casa. No cambia la contabilidad ni los reportes.",
+    )
     moneda_base = models.CharField(
         max_length=3, choices=Moneda.choices, default=Moneda.USD,
         help_text="Moneda en la que se muestran primero los saldos y se arman los presupuestos.",

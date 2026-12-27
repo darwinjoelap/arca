@@ -221,15 +221,23 @@ def _guardar_euro(sopa, fecha):
         referencia.save(update_fields=["valor", "actualizada_en"])
 
 
-def referencias_panel(hoy):
-    """Solo visualización. Preferir hoy, luego el anuncio más cercano y por último la anterior."""
-    def elegir(qs):
-        validas = qs.filter(valor__gt=0)
-        return (validas.filter(fecha__gte=hoy).order_by("fecha").first()
-                or validas.filter(fecha__lt=hoy).order_by("-fecha").first())
-
-    dolares = TasaCambio.objects.filter(organizacion__isnull=True, fuente=TasaCambio.Fuente.BCV)
-    return [("USD", elegir(dolares)), ("EUR", elegir(ReferenciaEuro.objects.all()))]
+def referencia_casa(request):
+    """Una lectura por petición para la barra y el panel. Nunca sustituir la divisa."""
+    casa = request.organizacion
+    hoy = timezone.localdate()
+    clave = (casa.pk, casa.referencia_bcv, hoy)
+    if getattr(request, "_clave_bcv", None) != clave:
+        if casa.referencia_bcv == "USD":
+            tasas = TasaCambio.objects.filter(organizacion__isnull=True, fuente=TasaCambio.Fuente.BCV)
+        elif casa.referencia_bcv == "EUR":
+            tasas = ReferenciaEuro.objects.all()
+        else:
+            return None, hoy
+        validas = tasas.filter(valor__gt=0)
+        request._referencia_bcv = (validas.filter(fecha__gte=hoy).order_by("fecha").first()
+                                   or validas.filter(fecha__lt=hoy).order_by("-fecha").first())
+        request._clave_bcv = clave
+    return request._referencia_bcv, hoy
 
 
 def referencias(hoy):
