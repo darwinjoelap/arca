@@ -4,7 +4,7 @@
     {% for moneda, referencia in referencias_bcv %}
       <span><strong>{{ moneda }}{% if moneda == "EUR" %} referencial{% endif %}</strong>
       {% if referencia %}
-        {% if referencia.fecha > fecha_bcv %}<span class="badge text-bg-secondary">Próxima · no vigente</span>{% endif %}
+        {% if referencia.fecha > fecha_bcv %}<span class="badge text-bg-secondary">{% if panel %}Próxima · referencial{% else %}Próxima · no vigente{% endif %}</span>{% endif %}
         {{ referencia.valor|floatformat:4 }} · {{ referencia.fecha|date:"d/m/Y" }}
         {% if referencia.fecha < fecha_bcv %}<span class="badge text-bg-warning">Sin tasa de hoy</span>{% endif %}
       {% else %}Sin dato vigente{% endif %}</span>

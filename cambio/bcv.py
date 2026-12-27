@@ -221,6 +221,17 @@ def _guardar_euro(sopa, fecha):
         referencia.save(update_fields=["valor", "actualizada_en"])
 
 
+def referencias_panel(hoy):
+    """Solo visualización. Preferir hoy, luego el anuncio más cercano y por último la anterior."""
+    def elegir(qs):
+        validas = qs.filter(valor__gt=0)
+        return (validas.filter(fecha__gte=hoy).order_by("fecha").first()
+                or validas.filter(fecha__lt=hoy).order_by("-fecha").first())
+
+    dolares = TasaCambio.objects.filter(organizacion__isnull=True, fuente=TasaCambio.Fuente.BCV)
+    return [("USD", elegir(dolares)), ("EUR", elegir(ReferenciaEuro.objects.all()))]
+
+
 def referencias(hoy):
     """Panel informativo. Sin EUR aplicable se etiqueta el primer anuncio futuro."""
     usd = TasaCambio.objects.filter(organizacion__isnull=True, fuente=TasaCambio.Fuente.BCV,

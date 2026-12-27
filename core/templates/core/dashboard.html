@@ -13,14 +13,14 @@
   <div class="btn-group" role="group" aria-label="Moneda en la que se muestran los montos">
     <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="usd">Ver en USD</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="ves">Ver en Bs.</button>
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="eur" aria-describedby="aviso-eur"{% if not euro_vigente %} disabled{% endif %}>Ver en Bs. tasa EUR</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-ver-moneda="eur" aria-describedby="aviso-eur"{% if not euro_panel %} disabled{% endif %}>Ver en Bs. tasa EUR</button>
   </div>
-  <small class="d-block mt-1 text-muted" id="aviso-eur">{% if euro_vigente %}Tasa EUR · Solo referencial{% else %}Tasa EUR no disponible para hoy{% endif %}</small>
+  <small class="d-block mt-1 text-muted" id="aviso-eur">{% if euro_panel %}Tasa EUR · Solo referencial{% else %}Tasa EUR no disponible para hoy{% endif %}</small>
   </div>
   {% endif %}
 </div>
 
-{% include "cambio/referencias.html" %}
+{% include "cambio/referencias.html" with panel=True %}
 {% if por_aprobar %}
 <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
   <span><i class="bi bi-hourglass-split"></i> {{ por_aprobar }} egreso{{ por_aprobar|pluralize }} por aprobar.</span>
@@ -63,7 +63,7 @@
 <p class="text-muted small mt-4 mb-0">
   {% if ejercicio_activo %}Ejercicio activo: {{ ejercicio_activo.nombre }} ({{ ejercicio_activo.fecha_inicio|date:"d/m/Y" }} – {{ ejercicio_activo.fecha_fin|date:"d/m/Y" }}).
   {% else %}<i class="bi bi-exclamation-triangle"></i> No hay un ejercicio activo{% if puede_administrar %}: <a href="{% url 'organizaciones:ejercicio_lista' %}">crea o activa uno</a> para poder registrar movimientos{% endif %}.{% endif %}
-  {% if not ve_saldos and tasa %} Tasa: Bs. {{ tasa.valor|monto }} ({{ tasa.fecha|date:"d/m/Y" }}).{% endif %}
+  {% if not ve_saldos and tasa %} Tasa: Bs. {{ tasa.valor|monto }} ({{ tasa.fecha|date:"d/m/Y" }}{% if tasa.fecha > fecha_bcv %} · próxima fecha valor · referencial{% endif %}).{% endif %}
 </p>
 {% endblock %}
 

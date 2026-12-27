@@ -7,7 +7,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from finanzas.models import Movimiento
-from cambio.bcv import referencias
+from cambio.bcv import referencias_panel
 from finanzas.services import resumen_saldos, tasa_vigente, totales_periodo, totales_por_caja
 from organizaciones.models import Ejercicio, Membresia, Organizacion
 
@@ -53,8 +53,14 @@ def inicio(request):
         suspendida = propias.select_related("organizacion").first()
         return render(request, "core/sin_organizacion.html", {"suspendida": suspendida.organizacion if suspendida else None})
 
-    tasa, tasa_exacta = tasa_vigente(organizacion)
     hoy = timezone.localdate()
+    referencias = referencias_panel(hoy)
+    por_moneda = dict(referencias)
+    usd, euro = por_moneda["USD"], por_moneda["EUR"]
+    tasa, tasa_exacta = tasa_vigente(organizacion)
+    # La preferencia local se conserva. Un anuncio del BCV solo valora el panel.
+    if usd and usd.fecha > hoy and (not tasa or (not tasa_exacta and not tasa.organizacion_id)):
+        tasa, tasa_exacta = usd, False
     membresia = request.membresia
     ve_saldos = membresia.tiene_permiso("puede_ver_movimientos")  # director y administradores incluidos
 
@@ -62,17 +68,15 @@ def inicio(request):
         "ejercicio_activo": Ejercicio.objects.filter(organizacion=organizacion, activo=True).first(),
         "tasa": tasa,
         "tasa_exacta": tasa_exacta,
-        "referencias_bcv": referencias(hoy),
+        "referencias_bcv": referencias,
         "fecha_bcv": hoy,
         "total_miembros": Membresia.objects.filter(organizacion=organizacion, activa=True).count(),
         "ve_saldos": ve_saldos,
         "moneda_inicial": organizacion.moneda_base,
     }
     if ve_saldos:
-        # El panel informativo también puede mostrar la próxima publicación del BCV.
-        euro = dict(contexto["referencias_bcv"])["EUR"]
-        if tasa and euro and euro.fecha <= hoy and euro.valor > 0:
-            contexto["euro_vigente"] = euro
+        if tasa and euro:
+            contexto["euro_panel"] = euro
         saldos = resumen_saldos(organizacion, tasa)
         inicio_mes = hoy.replace(day=1)
         recientes = (
