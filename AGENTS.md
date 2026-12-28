@@ -81,3 +81,9 @@ Reutilizar TipoRegional y AccesoRegional. Consultar regiones/services.py en cada
 ## Presupuestos regionales · A-98
 
 Usar presupuestos/planes.py para guardar y resolver propuestas con bloqueo, revisión esperada y trazabilidad. Presupuesto.estado refleja la vigencia contable y etapa la tramitación. Solo la aprobación materializa el plan en PartidaPresupuestaria. No usar monto_mensual como total para calendarios variables. Usar previsto(mes) y meses_del_ejercicio. Aplicar permisos regionales en servidor, sin operar como observador. Volver a probar doble envío, revocación, cierres, conceptos de otras casas, importes congelados y exportaciones. No combinar homologaciones de personas con migraciones presupuestarias.
+
+## Residencia y acceso pendiente · A-99
+
+Usar TipoCompartido.permite_pendiente y admite_acceso en altas, cambios, importación y traslados. El estado se deduce de la ficha sin usuario y del perfil estándar Residente. Preservar su cuenta personal y el historial. Nunca crear accesos al homologar. La activación posterior corresponde al Director de la misma casa vigente con la ficha activa y un identificador global libre. Exigir usuario para cargos directivos. Probar cambios de tipo, activación repetida, traslados y aislamiento.
+
+A-98 se aplica por pertenencia a región, también sin plantilla. Mantener la remisión exclusiva de Dirección y los permisos regionales diferenciados. No habilitar una ruta local alternativa por ausencia de plantilla o de revisor.

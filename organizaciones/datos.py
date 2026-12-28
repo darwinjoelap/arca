@@ -416,9 +416,10 @@ class _Importador:
         if not tipo_nombre:
             raise ValueError("Falta el tipo de miembro.")
         tipo = TipoMiembro.objects.filter(organizacion=self.o, nombre__iexact=tipo_nombre).first()
-        if self.o.region_id and (not tipo or not tipo.compartido_id or tipo.compartido.acceso
+        if self.o.region_id and (not tipo or not tipo.activo or not tipo.compartido_id
+                                 or not tipo.compartido.admite_acceso(False)
                                  or tipo.compartido.region_id != self.o.region_id):
-            raise ValueError("Seleccione un tipo regional sin acceso o cree el usuario en Miembros.")
+            raise ValueError("Seleccione un tipo sin acceso o Residente pendiente. Para otros tipos use Miembros.")
         if tipo is None:
             tipo = TipoMiembro.objects.create(organizacion=self.o, nombre=tipo_nombre)
             self._sumar("Tipos de miembro")

@@ -405,3 +405,11 @@ Rama feature/arcadeo-launch. Presupuestos en la navegación regional, edición p
 Migración presupuestos.0002_planes_regionales aditiva. Sin reclasificación de personas ni actualización de presupuestos anteriores. Ensayos en PostgreSQL 18.6 aislado desde cero y sobre una copia lógica coherente reciente de 18.7. Se omitieron solo las instrucciones internas pg_attver incompatibles con el servidor de ensayo. Coincidieron recuentos y huellas de las 44 tablas de control antes y después, excluyendo los campos nuevos. Copia retirada. Suite local de 517 pruebas aprobadas. Chrome sin interfaz gráfica con datos sintéticos a 390, 768 y 1366 px. Capturas fuera del repositorio. Validación física y CI remoto pendientes.
 
 Siguiente paso: revisar alcance de A-98 y obtener autorización de publicación. El diagnóstico de la ficha heredada continúa por separado y en privado. No dar acceso ni cambiar tipos como efecto de esta migración.
+
+## Estabilización · candidato para CI sobre 40fe6e7
+
+Pendiente de autorización de integración y despliegue. La referencia de producción comprobada sigue en 4174aa9. La rama candidata incorpora A-98 y A-99. Las fichas de Residente sin usuario muestran «Activación pendiente». Dirección puede usar «Dar acceso». Sin migración adicional de identidad. La única migración desde la versión desplegada es presupuestos.0002_planes_regionales.
+
+PostgreSQL 18.6 aislado, base nueva y migraciones completas. Pasaron 36 pruebas específicas y 522 en la suite. Sin cambios de modelos pendientes. Ensayo sobre instantánea reciente de solo lectura, con exclusión de metadatos internos pg_attver incompatibles con 18.6. Coincidieron recuentos y huellas de 44 tablas de control tras restaurar, migrar y revertir una simulación individual con el formulario de edición. Copia retirada. PITR y archivado comprobados en lectura. No se reclasificó ninguna ficha real.
+
+Continuar con el resultado de CI del SHA candidato, autorización de producción, copia del corte y secuencia de PLAN_LANZAMIENTO. La homologación individual va después del despliegue, con diagnóstico privado repetido y conciliación. Contraste documental parcial con edición 1.0, pendiente cotejar la edición 2.0.

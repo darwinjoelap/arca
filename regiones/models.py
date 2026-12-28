@@ -60,6 +60,14 @@ class TipoCompartido(models.Model):
         return self.nombre
 
     @property
+    def permite_pendiente(self):
+        """Solo el perfil residencial estándar puede esperar la creación de usuario."""
+        return self.codigo == "residente" and self.residente and self.acceso
+
+    def admite_acceso(self, con_usuario):
+        return self.acceso == con_usuario or (not con_usuario and self.permite_pendiente)
+
+    @property
     def administrativo(self):
         return self.codigo in ("director", "subdirector", "secretario")
 

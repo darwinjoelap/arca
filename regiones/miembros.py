@@ -183,7 +183,7 @@ def trasladar(actor, region, origen, destino, datos):
     destino = next(c for c in casas if c.pk == destino.pk)
     if datos.get("conciliado") is not True:
         raise ValidationError("Debe conciliar las operaciones pendientes antes de trasladar.")
-    if perfil.compartido_id and perfil.compartido.acceso != bool(m.user_id):
+    if perfil.compartido_id and not perfil.compartido.admite_acceso(bool(m.user_id)):
         raise ValidationError("Elija un tipo compatible con el acceso existente. El traslado no crea ni elimina accesos.")
     if m.user_id:
         if (not user or m.user_id != user.pk or AccesoRegional.objects.filter(usuario=user).exists()

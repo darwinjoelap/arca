@@ -176,3 +176,18 @@ Se ejecutaron diagnóstico, restauración real, conciliación, ensayo de las onc
 - [ ] Integrar solo el candidato aprobado, aplicar presupuestos.0002 desde web una vez, conciliar calendarios, estados anteriores, movimientos y equivalentes. Verificar perfiles, aislamiento, exportaciones y visibilidad del plan en piloto. Reanudar tareas y acceso solo tras validar.
 - [ ] Si hay fallos, conservar las escrituras posteriores y todas las versiones. Antes de volver al código anterior ensayar compatibilidad de las columnas obligatorias y bloquear edición y aprobación local. El código anterior no interpreta calendarios variables ni revisión regional. No deshacer 0002 con datos nuevos. Priorizar corrección hacia adelante con respaldo y conciliación.
 - [ ] Gestionar cualquier homologación pendiente en una intervención independiente con diagnóstico y autorización individual, sin altas automáticas.
+
+## Verificación de A-98 y A-99 antes de integrar
+
+- [ ] Comprobar CI de la rama candidata y obtener autorización de producción. Verificar disparadores, respaldo nuevo recuperable y avance de WAL. Conciliar el corte con escrituras y tareas controladas. Conservar SHA de retorno y punto PITR.
+- [ ] Preparar el artefacto y ejecutar presupuestos.0002_planes_regionales una sola vez antes de que web o tareas consulten los campos nuevos. Verificar migraciones, salud, presupuestos anteriores, permisos y conciliación. Probar con datos ficticios el circuito completo y el bloqueo de aprobación local. No realizar operaciones financieras reales de prueba.
+- [ ] Si falla antes de nuevas operaciones, mantener restringido y volver a la versión compatible conservando el esquema aditivo. No permitir aprobaciones locales de expedientes regionales. Con actividad posterior, preservar versiones y operaciones, conciliar en copia aislada y corregir hacia adelante. No desmigrar ni restaurar sobre datos posteriores.
+- [ ] Una vez verificada la compatibilidad, intervenir solo la ficha autorizada mediante edición individual. Comprobar de nuevo casa, región, identificador, etiqueta heredada exacta, ausencia de cargos y de usuario, cuenta e historial. Ante divergencia detener. Conciliar misma ficha, cuenta, saldos, movimientos, usuarios y demás miembros. Registrar únicamente cambio de tipo, su historial y bitácora. Sin activar acceso.
+
+### Cambios para los manuales
+
+Los tres ejemplares locales identifican edición 1.0 para 4174aa9. Cotejar con edición 2.0 antes de publicar erratas.
+
+- Administración regional, páginas 9 a 11 y 16. Distinguir Análisis del panel Presupuestos en /regional/presupuestos/<region_id>/. Documentar plantillas, revisión, corrección, devolución y aprobación con reautenticación. Separar consulta, gestión de plantillas, revisión, aprobación inicial, autorización de modificaciones y exportación. La descarga requiere también reportes y permiso por formato. Comparar casas exige comparar. Una residencia pendiente no habilita vinculación con una cuenta regional.
+- Directiva de casa, páginas 6 y 19. En /organizacion/configuracion/miembros/ se puede conservar Residente pendiente y el Director usar Dar acceso. En /presupuestos/<id>/plan/ usar Planificación y versiones, Guardar cambios y Enviar propuesta guardada. Solo Dirección envía. Documentar devolución, reenvío y Solicitar modificación sin desplazar el aprobado. Aprobar y Reabrir localmente corresponden al circuito sin región.
+- Uso personal, página 4. El acceso a Mi resumen, Mi cuenta y Por justificar requiere credenciales activas. La ficha y la cuenta personal se conservan durante la espera.

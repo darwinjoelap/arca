@@ -260,6 +260,11 @@ class Membresia(ModeloDeOrganizacion):
         return self.user_id is not None
 
     @property
+    def activacion_pendiente(self):
+        return bool(not self.user_id and self.tipo_id and self.tipo.compartido_id
+                    and self.tipo.compartido.permite_pendiente)
+
+    @property
     def usuario_texto(self):
         return self.user.username if self.user_id else "sin acceso"
 
@@ -347,11 +352,15 @@ class Membresia(ModeloDeOrganizacion):
             from personal.privacidad import revocar_equipo
             revocar_equipo(anterior)
         cargo = self.tipo.compartido if self.tipo_id else None
+        if not self.user_id and self.puede_administrar:
+            raise ValidationError("La directiva requiere un usuario.")
+        if anterior and anterior.user_id and self.activacion_pendiente:
+            raise ValidationError("No se puede desvincular un acceso existente.")
         if self.es_dueno and self.organizacion.region_id:
             cargo = TipoCompartido.objects.get(region_id=self.organizacion.region_id, codigo="director")
         elif cargo:
             if (cargo.region_id != self.organizacion.region_id or cargo.codigo == "director"
-                    or cargo.acceso != bool(self.user_id) or cargo.administrativo != self.es_administrador):
+                    or not cargo.admite_acceso(bool(self.user_id)) or cargo.administrativo != self.es_administrador):
                 raise ValidationError("El acceso o el cargo no corresponde al tipo regional.")
         if anterior and (not self.activa or not self.es_residente or not self.tiene_permiso("tiene_cuenta_personal")):
             if AccesoRegional.objects.filter(residencia=self).exists():

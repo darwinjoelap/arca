@@ -30,7 +30,7 @@
 <a class="d-block small" href="/regional/miembros/{{ region.pk|unlocalize }}/?origen={{ m.organizacion_id|unlocalize }}&amp;miembro={{ m.pk|unlocalize }}">Trasladar</a>
 {% endif %}{% if not m.activa %} (histórica){% endif %}</td><td data-label="Casa">{{ m.organizacion }}{% if not m.organizacion.esta_vigente %} · {{ m.organizacion.estado_texto }}{% endif %}</td>
 <td data-label="Cargo"><details><summary>{{ m.rol_visible }}</summary>{% for e in eventos %}{{ e.desde|date:"d/m/Y H:i" }} · {{ e.tipo|default:"Sin homologar" }}{% if not e.activo %} · Baja{% endif %}<br>{% empty %}Sin vigencia documentada{% endfor %}</details></td>
-<td data-label="Residente">{% if m.es_residente %}Sí{% elif m.tipo.compartido %}No{% else %}Sin acreditar{% endif %}</td>{% if financiero %}<td data-label="USD">{{ monto|floatformat:4 }}</td>{% endif %}</tr>{% empty %}<tr><td colspan="5">Sin coincidencias.</td></tr>{% endfor %}</tbody></table></div></section>
+<td data-label="Residente">{% if m.activacion_pendiente %}Sí · Activación pendiente{% elif m.es_residente %}Sí{% elif m.tipo.compartido %}No{% else %}Sin acreditar{% endif %}</td>{% if financiero %}<td data-label="USD">{{ monto|floatformat:4 }}</td>{% endif %}</tr>{% empty %}<tr><td colspan="5">Sin coincidencias.</td></tr>{% endfor %}</tbody></table></div></section>
 {% if pagina.has_other_pages %}
 <nav class="d-flex justify-content-between align-items-center gap-2" aria-label="Páginas del directorio">
 {% if pagina.has_previous %}<a class="btn btn-outline-dark" href="{% querystring pagina=pagina.previous_page_number %}">Anterior</a>{% endif %}
@@ -45,7 +45,7 @@
 {% if perfil %}
 <section id="catalogo"><h2>Tipos de miembro · {{ region.nombre }}</h2>
 <div class="table-responsive"><table class="table"><thead><tr><th>Tipo</th><th>Residente</th><th>Acceso</th><th>Cuenta personal</th></tr></thead>
-<tbody>{% for t in tipos %}<tr><td data-label="Tipo">{{ t.nombre }}{% if t.codigo|length == 32 %}<small class="d-block">{{ t.permisos|join:", "|default:"Sin permisos" }}</small>{% endif %}{% if t.administrativo %} · Administración local{% endif %}</td><td data-label="Residente">{{ t.residente|yesno:"Sí,No" }}</td><td data-label="Acceso">{{ t.acceso|yesno:"Sí,No" }}</td><td data-label="Cuenta">{% if "tiene_cuenta_personal" in t.permisos %}Sí{% else %}No{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<tbody>{% for t in tipos %}<tr><td data-label="Tipo">{{ t.nombre }}{% if t.codigo|length == 32 %}<small class="d-block">{{ t.permisos|join:", "|default:"Sin permisos" }}</small>{% endif %}{% if t.administrativo %} · Administración local{% endif %}</td><td data-label="Residente">{{ t.residente|yesno:"Sí,No" }}</td><td data-label="Acceso">{% if t.permite_pendiente %}Puede quedar pendiente{% else %}{{ t.acceso|yesno:"Sí,No" }}{% endif %}</td><td data-label="Cuenta">{% if "tiene_cuenta_personal" in t.permisos %}Sí{% else %}No{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 <details {% if perfil.errors %}open{% endif %}><summary>Crear un tipo o configurar sus permisos</summary>
 <form method="post" class="mt-3">{% csrf_token %}<p>Para actualizar, seleccione el tipo y conserve su nombre, residencia, acceso y cuenta. Marque todos los permisos que deben quedar activos en las casas.</p>
 {{ perfil.as_p }}<button class="btn btn-dark" name="accion" value="tipo">Publicar tipo</button></form></details></section>

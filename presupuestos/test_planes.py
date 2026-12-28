@@ -25,12 +25,12 @@ class PlanTests(LibroMixin, TestCase):
         self.panel = reverse("plan_panel", args=[self.r.pk])
         self.client.force_login(self.jefe)
 
-    def publicar(self):
+    def publicar(self, **extras):
         k = str(self.partida.pk)
         r = self.client.post(reverse("plan_nueva", args=[self.r.pk]), {
             "nombre": "Anual", "desde": self.ejercicio.fecha_inicio, "hasta": self.ejercicio.fecha_fin,
             "moneda": "USD", "todas": "on", "revision": 0, "motivo": "Inicial", "accion": "publicar",
-            "usar_"+k: "on", "codigo_"+k: "E1", "ob_"+k: "on", "clave_actual": "prueba"}, **HOST)
+            "usar_"+k: "on", "codigo_"+k: "E1", "ob_"+k: "on", "clave_actual": "prueba", **extras}, **HOST)
         self.assertEqual(r.status_code, 302)
         self.assertContains(self.client.get(r.url, **HOST), "Anual")
         self.entrar("dir_a")
@@ -59,6 +59,17 @@ class PlanTests(LibroMixin, TestCase):
         k = str(self.c_egreso.pk)
         return {"usar_"+k: "on", "modo_"+k: modo, "monto_"+k: monto,
                 f"mes_{k}_{self.hoy.year}-01": "10", f"mes_{k}_{self.hoy.year}-02": "20" if modo == "variable" else ""}
+
+    def test_opcional_sin_importe_y_envio_exclusivo(self):
+        extra = PartidaRegional.objects.create(region=self.r, nombre="Reserva", tipo="egreso", moneda="USD")
+        k = str(extra.pk)
+        self.publicar(**{"usar_"+k: "on", "codigo_"+k: "E2"})
+        self.paso("guardar", **self.linea())
+        self.entrar("tesorero")
+        respuesta = self.client.post(self.url, {"accion": "enviar", "motivo": "Entrega", "revision": self.p.revision})
+        self.assertEqual(respuesta.status_code, 403)
+        self.paso("enviar")
+        self.assertEqual(self.p.etapa, "enviado")
 
     def test_ciclo_y_modificacion(self):
         self.publicar()

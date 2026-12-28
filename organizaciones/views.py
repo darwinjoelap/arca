@@ -8,7 +8,7 @@ Regla de aislamiento: todo objeto se busca SIEMPRE filtrando por
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -235,7 +235,10 @@ def miembro_crear(request):
 
 
 @requiere_permiso()
+@transaction.atomic
 def miembro_editar(request, pk):
+    if request.method == "POST":
+        get_object_or_404(Organizacion.objects.select_for_update(), pk=request.organizacion.pk)
     membresia = _miembro_editable(request, pk)
     form = MiembroEditarForm(
         request.POST or None, organizacion=request.organizacion, actor=request.membresia, membresia=membresia
@@ -271,19 +274,35 @@ def miembro_restablecer_clave(request, pk):
 
 
 @requiere_permiso()
+@transaction.atomic
 def miembro_dar_acceso(request, pk):
     """Le crea usuario y clave temporal a un miembro que no entraba al sistema."""
+    casa = request.organizacion
+    if request.method == "POST":
+        casa = get_object_or_404(Organizacion.objects.select_for_update(), pk=casa.pk)
     membresia = _miembro_editable(request, pk)
+    actor = request.membresia
+    if membresia.activacion_pendiente:
+        if not (actor.es_dueno and membresia.activa and casa.esta_vigente and
+                Membresia.objects.filter(pk=actor.pk, organizacion=casa, user=request.user,
+                                         activa=True, es_dueno=True).exists()):
+            raise PermissionDenied
     if membresia.tiene_acceso:
         messages.info(request, "Este miembro ya tiene acceso al sistema.")
         return redirect("organizaciones:miembro_lista")
-    form = DarAccesoForm(request.POST or None, organizacion=request.organizacion, membresia=membresia)
+    form = DarAccesoForm(request.POST or None, organizacion=casa, membresia=membresia, actor=actor)
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            form.save()
-        registrar(request, Accion.DAR_ACCESO, modelo="Membresia", objeto_id=membresia.pk,
-                  descripcion=f"{membresia.nombre}: usuario {membresia.user.username}")
-        return _credenciales(request, membresia, form.clave_generada, "Acceso creado")
+        try:
+            with transaction.atomic():
+                form.save()
+        except IntegrityError as exc:
+            if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "usuario_unico_global":
+                raise
+            form.add_error("username", "El nombre de usuario ya está ocupado.")
+        else:
+            registrar(request, Accion.DAR_ACCESO, modelo="Membresia", objeto_id=membresia.pk,
+                      descripcion="Activación de acceso local")
+            return _credenciales(request, membresia, form.clave_generada, "Acceso creado")
     return render(request, "organizaciones/miembro_dar_acceso.html", {"form": form, "miembro": membresia})
 
 
