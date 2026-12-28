@@ -113,7 +113,8 @@ def ejecutar(ctx, grupos, avisos):
     cobertura = set()
     ambiguos = set()
     plan = defaultdict(Decimal)
-    for pid, c, tipo, monto in lineas.values_list("presupuesto_id", "concepto_id", "concepto__tipo", "monto_mensual"):
+    for linea in lineas.select_related("concepto"):
+        pid, c, tipo = linea.presupuesto_id, linea.concepto_id, linea.concepto.tipo
         if ctx["concepto"] and c != ctx["concepto"]:
             continue
         pres = planes[pid]
@@ -127,9 +128,11 @@ def ejecutar(ctx, grupos, avisos):
                 ambiguos.update((pres.organizacion_id, p, tipo) for d, p in eventos[c] if d <= b)
                 ambiguos.add((pres.organizacion_id, None, tipo))
                 partida = -1
+            if linea.clasificacion_id and linea.clasificacion_id in ctx["nombres"]:
+                partida = linea.clasificacion_id
             if ctx["partida"] is None or ctx["partida"] == (partida or 0):
                 cobertura.add((pres.organizacion_id, pres.caja_id, pres.ejercicio_id, mes, c, tipo))
-                plan[pres.organizacion_id, partida, tipo] += monto
+                plan[pres.organizacion_id, partida, tipo] += linea.previsto(mes)
     real = defaultdict(Decimal)
     for (i, mes, tipo, c, p, caja, ej), valor in grupos.items():
         if (i, caja, ej, mes, c, tipo) not in cobertura:

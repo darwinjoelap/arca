@@ -28,7 +28,8 @@ def permisos(usuario, region_id):
     if not usuario.is_active or usuario.debe_cambiar_clave or usuario.organizacion_cuenta_id:
         raise PermissionDenied
     if usuario.is_superuser:
-        return set(PERMISOS) - {"catalogo"}
+        from .models import GESTION_PLAN
+        return set(PERMISOS) - {"catalogo", *GESTION_PLAN} | {"exportar_plan"}
     acceso = AccesoRegional.objects.select_related("tipo").filter(
         usuario=usuario, activo=True, region_id=region_id, region__activa=True).first()
     if not acceso or usuario.is_staff:

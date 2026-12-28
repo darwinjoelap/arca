@@ -1,0 +1,29 @@
+{% extends "regiones/base.html" %}{% load l10n arca %}
+{% block principal %}
+<p class="text-muted mt-4">{{ region.nombre }} · {{ moneda }}</p>
+<h1 class="h2">Presupuestos</h1>
+<div class="row g-3 my-2">
+{% for n,v in indicadores %}<div class="col-6 col-lg-3"><div class="card p-3 h-100"><small>{{ n }}</small><strong class="fs-3">{{ v }}</strong></div></div>{% endfor %}
+</div>
+{% if "comparar" not in caps %}<p>Seleccione una casa para consultar sus presupuestos.</p>{% endif %}
+<form method="get" class="card p-3 my-3"><div class="row g-2 align-items-end">
+<label class="col-sm-4">Buscar<input name="q" class="form-control" value="{{ request.GET.q }}" placeholder="Casa"></label>
+<label class="col-sm-4">Casas<select class="form-select" {% if "comparar" in caps %}multiple{% endif %} name="casa" size="2">{% for o in casas %}<option value="{{ o.pk|unlocalize }}" {% if o.pk|unlocalize in elegidas %}selected{% endif %}>{{ o.nombre }}{% if not o.esta_vigente %} · Inactiva{% endif %}</option>{% endfor %}</select></label>
+<label class="col-sm-4">Ejercicio<select class="form-select" name="ejercicio"><option value="">Todos</option>{% for x in ejercicios %}<option {% if x == request.GET.ejercicio %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+<label class="col-sm-3">Moneda<select class="form-select" name="moneda"><option>USD</option><option {% if moneda == "VES" %}selected{% endif %}>VES</option></select></label>
+<label class="col-sm-3">Estado<select class="form-select" name="estado"><option value="">Todos</option>{% for k,n in estados %}<option value="{{ k }}" {% if k == request.GET.estado %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label class="col-sm-4">Partida<select class="form-select" name="partida"><option value="">Todas</option>{% for k,n in partidas.items %}<option value="{{ k }}" {% if k == request.GET.partida %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<div class="col-sm-2"><button class="btn btn-dark">Filtrar</button></div></div></form>
+{% if "plantillas" in caps %}<h2 class="h5">Plantillas presupuestarias</h2><a class="btn btn-dark text-white" href="{% url 'plan_nueva' region.pk %}">Nueva plantilla</a>
+{% for t in plantillas %}<a class="btn btn-outline-dark my-1" href="{% url 'plan_plantilla' region.pk t.pk %}">{{ t }} · {{ t.moneda }} · {{ t.publicada|yesno:"Publicada,Borrador" }}</a>{% endfor %}{% endif %}
+<h2 class="h5 mt-4">Presupuestos por casa</h2>
+{% for o in faltan %}<div class="alert alert-warning">{{ o.nombre }} · Sin presupuesto en la selección</div>{% endfor %}
+<div class="row g-2">{% for p,estado,ultima in resumen %}
+<div class="col-md-6"><a class="card p-3 text-dark text-decoration-none" href="{% url 'plan_revision' region.pk p.pk %}"><strong>{{ p.organizacion.nombre }}{% if not p.organizacion.esta_vigente %} · Inactiva{% endif %} · {{ p.caja.nombre }} · {{ p.ejercicio.nombre }}</strong><span>{{ estado }}{% if p.estado == "aprobado" and p.flujo != "aprobado" %} · Modificación pendiente{% endif %}</span><small>Historial y detalle · {{ ultima.0.fecha }}</small></a></div>{% empty %}<p>Sin resultados.</p>{% endfor %}</div>
+<p class="small text-muted mt-2">Seleccione un ejercicio para incluir casas inactivas. La propuesta corresponde al primer envío o, antes del envío, al borrador. Los totales de casa y región resumen las filas de detalle.</p>
+<h2 class="h5 mt-4">Seguimiento y consolidado · {{ moneda }}</h2>
+{% for aviso in alertas %}<p class="alert alert-warning">Exceso · {{ aviso }}</p>{% endfor %}
+{% if "exportar_plan" in caps and "reportes" in caps %}{% if "pdf" in caps %}<a class="btn btn-outline-dark" href="?{{ filtros }}&amp;formato=pdf">PDF</a>{% endif %} {% if "excel" in caps %}<a class="btn btn-outline-dark" href="?{{ filtros }}&amp;formato=excel">Excel</a>{% endif %}{% endif %}
+<div class="table-responsive mt-2"><table class="table table-striped"><thead><tr>{% for col in columnas %}<th>{{ col }}</th>{% endfor %}</tr></thead><tbody>
+{% for fila in filas %}<tr>{% for v in fila %}<td>{% if forloop.counter > 5 %}{{ v|monto }}{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>{% endblock %}

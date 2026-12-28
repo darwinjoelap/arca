@@ -1,12 +1,15 @@
 """Presupuestos (Fase 4).
 
-Un presupuesto por caja y ejercicio, en una moneda, con un monto MENSUAL por
-concepto (así trabajan los Excel: el anual es el mensual por doce).
+Un presupuesto por caja y ejercicio. El plan vigente admite un monto fijo o
+un calendario. La propuesta regional se conserva aparte hasta la aprobación.
 
 Lo ejecutado no se guarda: es la suma de los movimientos confirmados de ese
 concepto, en la moneda del presupuesto, con el equivalente congelado de cada
 movimiento (presupuestos/services.py).
 """
+
+import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -24,6 +27,26 @@ class Presupuesto(ModeloDeOrganizacion):
     class Moneda(models.TextChoices):
         USD = "USD", "Dólares"
         VES = "VES", "Bolívares"
+
+    class Etapa(models.TextChoices):
+        BORRADOR = "borrador", "Borrador"
+        ENVIADO = "enviado", "Enviado a revisión"
+        REVISION = "revision", "En revisión"
+        DEVUELTO = "devuelto", "Devuelto"
+        APROBADO = "aprobado", "Aprobado"
+
+    plantilla = models.ForeignKey("Plantilla", null=True, blank=True, on_delete=models.PROTECT)
+    etapa = models.CharField(max_length=12, choices=Etapa.choices, blank=True, default="")
+    revision = models.PositiveIntegerField(default=0)
+    propuesta = models.JSONField(default=dict, blank=True)
+
+    @property
+    def flujo(self):
+        return self.etapa or self.estado
+
+    @property
+    def regional(self):
+        return bool(self.organizacion.region_id or self.etapa or self.plantilla_id)
 
     caja = models.ForeignKey("finanzas.Caja", on_delete=models.PROTECT, related_name="presupuestos")
     ejercicio = models.ForeignKey("organizaciones.Ejercicio", on_delete=models.PROTECT, related_name="presupuestos")
@@ -52,7 +75,7 @@ class Presupuesto(ModeloDeOrganizacion):
 
     @property
     def editable(self):
-        return self.estado == self.Estado.BORRADOR and not self.ejercicio.cerrado
+        return self.estado == self.Estado.BORRADOR and self.flujo in ("borrador", "devuelto") and not self.ejercicio.cerrado
 
     def clean(self):
         errores = {}
@@ -73,6 +96,15 @@ class PartidaPresupuestaria(ModeloDeOrganizacion):
     presupuesto = models.ForeignKey(Presupuesto, on_delete=models.CASCADE, related_name="partidas")
     concepto = models.ForeignKey("finanzas.Concepto", on_delete=models.PROTECT, related_name="partidas")
     monto_mensual = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    calendario = models.JSONField(default=dict, blank=True)
+    modalidad = models.CharField(max_length=15, default="fijo")
+    clasificacion = models.ForeignKey("regiones.PartidaRegional", null=True, blank=True, on_delete=models.PROTECT)
+
+    def previsto(self, mes):
+        if not self.calendario:
+            return self.monto_mensual
+        return Decimal(self.calendario.get(mes.strftime("%Y-%m"), "0"))
+
     requiere_solicitud = models.BooleanField(
         "se pide con antelación", default=False,
         help_text="Partidas que no tienen un monto fijo y se solicitan indicando el monto exacto.",
@@ -97,3 +129,44 @@ class PartidaPresupuestaria(ModeloDeOrganizacion):
         if self.concepto.caja_id and self.concepto.caja_id != self.presupuesto.caja_id:
             raise ValidationError("Ese concepto pertenece a otra caja.")
         super().save(*args, **kwargs)
+
+class Plantilla(models.Model):
+    region = models.ForeignKey("regiones.Region", on_delete=models.PROTECT)
+    nombre = models.CharField(max_length=100)
+    desde = models.DateField()
+    hasta = models.DateField()
+    moneda = models.CharField(max_length=3, choices=Presupuesto.Moneda.choices)
+    casas = models.ManyToManyField("organizaciones.Organizacion", blank=True)
+    todas = models.BooleanField(default=True)
+    lineas = models.JSONField(default=list)
+    serie = models.UUIDField(default=uuid.uuid4, editable=False)
+    version = models.PositiveIntegerField(default=1)
+    revision = models.PositiveIntegerField(default=0)
+    publicada = models.DateTimeField(null=True, editable=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["serie", "version"], name="version_plantilla_unica")]
+
+    def __str__(self):
+        return f"{self.nombre} · v{self.version}"
+
+
+class VersionPlan(models.Model):
+    presupuesto = models.ForeignKey(Presupuesto, on_delete=models.PROTECT, null=True, related_name="historial")
+    plantilla = models.ForeignKey(Plantilla, on_delete=models.PROTECT, null=True, related_name="historial")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    fecha = models.DateTimeField(auto_now_add=True)
+    accion = models.CharField(max_length=30)
+    motivo = models.TextField()
+    datos = models.JSONField()
+    cambios = models.JSONField()
+    numero = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["-numero"]
+        constraints = [
+            models.UniqueConstraint(fields=["presupuesto", "numero"], name="version_plan_unica"),
+            models.UniqueConstraint(fields=["plantilla", "numero"], name="evento_plantilla_unico"),
+            models.CheckConstraint(condition=Q(presupuesto=None, plantilla__isnull=False) |
+                                   Q(plantilla=None, presupuesto__isnull=False), name="version_plan_origen"),
+        ]

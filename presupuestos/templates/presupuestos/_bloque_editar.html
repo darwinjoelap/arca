@@ -1,4 +1,4 @@
-<div class="card card-arca mb-3" style="max-width: 900px;">
+{% load l10n %}{% localize off %}<div class="card card-arca mb-3" style="max-width: 900px;">
   <div class="card-header bg-transparent fw-bold">{{ titulo }}</div>
   <div class="table-responsive"><table class="table mb-0 align-middle">
     <thead><tr><th>Concepto</th><th class="text-end">Monto mensual</th><th class="text-center" title="Partida sin monto fijo: se solicita indicando el monto exacto">Se solicita</th><th>Nota</th></tr></thead>
@@ -11,6 +11,11 @@
         <td class="text-end">
           <input type="text" inputmode="decimal" name="monto_{{ f.concepto.pk }}" id="monto_{{ f.concepto.pk }}" value="{{ f.monto }}"
                  class="form-control form-control-sm monto-mensual ms-auto {% if f.error %}is-invalid{% endif %}" data-tipo="{{ clave }}" placeholder="0,00" autocomplete="off">
+          <details class="text-start"><summary>{{ f.modo|capfirst }} · Calendario</summary>
+          <select class="form-select form-select-sm" aria-label="Modalidad" name="modo_{{ f.concepto.pk }}">
+          <option value="fijo">Mensual fijo</option><option value="variable" {% if f.modo == "variable" %}selected{% endif %}>Por mes</option>
+          <option value="extraordinario" {% if f.modo == "extraordinario" %}selected{% endif %}>Extraordinario</option></select>
+          {% for mes,v in f.meses %}<label>{{ mes }}<input class="form-control form-control-sm" name="mes_{{ f.concepto.pk }}_{{ mes }}" value="{{ v }}" inputmode="decimal"></label>{% endfor %}</details>
           {% if f.error %}<div class="text-danger small">{{ f.error }}</div>{% endif %}
         </td>
         <td class="text-center"><input type="checkbox" class="form-check-input" name="solicitud_{{ f.concepto.pk }}" {% if f.solicitud %}checked{% endif %} aria-label="Se solicita con antelación: {{ f.concepto.nombre }}"></td>
@@ -31,3 +36,4 @@
   </table></div>
   <div class="card-body py-2 text-muted small">¿Falta un concepto? Escríbelo en la última fila: al guardar se agrega también a <a href="{% url 'finanzas:concepto_lista' %}">Conceptos</a> y queda disponible para registrar {{ titulo|lower }}.</div>
 </div>
+{% endlocalize %}

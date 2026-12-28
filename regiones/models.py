@@ -7,7 +7,8 @@ from django.db.models import Q
 from finanzas.models import Concepto
 from .catalogo import sembrar
 
-PERMISOS = (
+GESTION_PLAN = ("plantillas", "revisar_plan", "aprobar_plan", "modificar_plan", "exportar_plan")
+PERMISOS = (*GESTION_PLAN,
     "finanzas", "movimientos", "presupuestos", "inventario", "personales",
     "anticipos_cuotas", "reportes", "pdf", "excel", "comparar", "estadisticas",
     "alertas", "observar", "catalogo", "editar_casas", "miembros", "transferencias", "tipos_miembro",

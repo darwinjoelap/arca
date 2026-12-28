@@ -19,7 +19,7 @@
         <td class="fw-semibold"><a class="text-decoration-none" href="{% url 'presupuestos:detalle' p.pk %}">{{ p.caja.nombre }}</a></td>
         <td>{{ p.ejercicio.nombre }}</td>
         <td>{{ p.get_moneda_display }}</td>
-        <td>{% if p.estado == 'aprobado' %}<span class="badge text-bg-success">Aprobado</span>{% else %}<span class="badge text-bg-warning">Borrador</span>{% endif %}</td>
+        <td>{% if p.etapa %}<span class="badge text-bg-light">{{ p.get_etapa_display }}</span>{% if p.estado == "aprobado" and p.etapa != "aprobado" %} · Aprobado vigente{% endif %}{% elif p.estado == 'aprobado' %}<span class="badge text-bg-success">Aprobado</span>{% else %}<span class="badge text-bg-warning">Borrador</span>{% endif %}</td>
         <td class="text-end"><a href="{% url 'presupuestos:detalle' p.pk %}" class="btn btn-sm btn-outline-secondary">Ver ejecución</a></td>
       </tr>
     {% endfor %}

@@ -77,3 +77,7 @@ Reutilizar TipoRegional y AccesoRegional. Consultar regiones/services.py en cada
 - No exigir los tres cargos locales simultáneamente ni crear miembros para cubrir vacantes. Respetar el flujo de dirección única y las designaciones posteriores por las interfaces autorizadas.
 - El superadministrador registra al titular desde admin.arcadeo.app. No exigir su identidad ni residencia antes del despliegue. Mantener separadas las identidades de acceso central y local.
 - Al homologar Arenales, conservar las fichas pendientes, cuentas e históricos. No asignar cargos automáticamente ni generar accesos. Separar el nombramiento y la habilitación de usuarios de la homologación.
+
+## Presupuestos regionales · A-98
+
+Usar presupuestos/planes.py para guardar y resolver propuestas con bloqueo, revisión esperada y trazabilidad. Presupuesto.estado refleja la vigencia contable y etapa la tramitación. Solo la aprobación materializa el plan en PartidaPresupuestaria. No usar monto_mensual como total para calendarios variables. Usar previsto(mes) y meses_del_ejercicio. Aplicar permisos regionales en servidor, sin operar como observador. Volver a probar doble envío, revocación, cierres, conceptos de otras casas, importes congelados y exportaciones. No combinar homologaciones de personas con migraciones presupuestarias.

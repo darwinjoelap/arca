@@ -1,0 +1,35 @@
+{% extends "regiones/base.html" %}{% load l10n %}
+{% block principal %}
+<a href="{% url 'plan_panel' region.pk %}">← Presupuestos</a>
+<h1 class="h3 my-3">{{ t.nombre|default:"Nueva plantilla" }} · v{{ t.version }}</h1>
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ t.revision|unlocalize }}">
+{% if t.publicada %}
+<p>Publicada · {{ t.desde }} – {{ t.hasta }} · {{ t.moneda }} · {% if t.todas %}Todas las casas{% else %}{{ seleccion|join:", " }}{% endif %}</p>
+{% for a in t.lineas %}<p>{{ a.codigo }} · {{ a.nombre }} · {{ a.descripcion }} · {{ a.referencia }} {% if a.obligatoria %}Obligatoria{% endif %}</p>{% endfor %}
+{% else %}
+<div class="card p-3 row-gap-2"><label>Nombre<input name="nombre" required class="form-control" value="{{ t.nombre }}"></label>
+<div class="d-flex gap-2 flex-wrap"><label>Inicio del ejercicio<input required type="date" name="desde" class="form-control" value="{{ t.desde|date:'Y-m-d' }}"></label>
+<label>Fin<input required type="date" name="hasta" class="form-control" value="{{ t.hasta|date:'Y-m-d' }}"></label>
+<label>Moneda<select class="form-select" name="moneda"><option>USD</option><option {% if t.moneda == "VES" %}selected{% endif %}>VES</option></select></label></div>
+<label><input type="checkbox" name="todas" {% if t.todas %}checked{% endif %}> Todas las casas</label>
+<div>{% for o in casas %}<label class="me-3"><input type="checkbox" name="casas" value="{{ o.pk|unlocalize }}" {% if o in seleccion %}checked{% endif %}> {{ o.nombre }}</label>{% endfor %}</div></div>
+<h2 class="h5 mt-4">Partidas del catálogo regional</h2>
+{% for r,a in filas %}{% with k=r.pk|unlocalize %}
+<div class="card p-3 mb-2"><label><input type="checkbox" name="usar_{{ k }}" {% if a %}checked{% endif %}> {{ r.nombre }} · {{ r.tipo }}</label>
+<div class="row g-2">
+<label class="col-6 col-md-2">Código<input class="form-control" name="codigo_{{ k }}" value="{{ a.codigo|default:k }}"></label>
+<label class="col-6 col-md-2">Código superior<input class="form-control" name="superior_{{ k }}" value="{{ a.superior }}"></label>
+<label class="col-6 col-md-2">Orden<input class="form-control" name="orden_{{ k }}" value="{{ a.orden|default_if_none:0 }}"></label>
+<label class="col-6 col-md-2">Referencia<input class="form-control" name="ref_{{ k }}" value="{{ a.referencia }}"></label>
+<label class="col-md-4">Descripción<input class="form-control" name="desc_{{ k }}" value="{{ a.descripcion }}"></label></div>
+<label><input type="checkbox" name="ob_{{ k }}" {% if a.obligatoria %}checked{% endif %}> Obligatoria</label></div>
+{% endwith %}{% empty %}Publique primero las partidas regionales.{% endfor %}
+{% endif %}
+<div class="d-flex flex-wrap gap-2 align-items-end my-3"><label>Motivo<input class="form-control" name="motivo" required></label>
+{% if t.publicada %}<button class="btn btn-dark" name="accion" value="version">Nueva versión</button><button class="btn btn-outline-dark" name="accion" value="duplicar">Duplicar</button>
+{% else %}<button class="btn btn-outline-dark" name="accion" value="guardar">Guardar borrador</button>
+<label>Contraseña para publicar<input class="form-control" type="password" name="clave_actual" autocomplete="current-password"></label>
+<button class="btn btn-dark" name="accion" value="publicar">Publicar</button>{% endif %}</div></form>
+{% if t.pk %}{% for v in t.historial.all %}<p>{{ v.fecha }} · {{ v.actor }} · {{ v.accion }} · {{ v.motivo }}</p>{% endfor %}{% endif %}
+{% endblock %}

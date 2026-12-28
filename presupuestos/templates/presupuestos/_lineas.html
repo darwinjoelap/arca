@@ -1,0 +1,1 @@
+{% for k,a in datos.items %}<p class="mb-1"><strong>{{ a.nombre }}</strong> · {{ a.tipo }} · {{ a.modo }} {% if a.meses %}{% for m,x in a.meses.items %}<span class="d-inline-block me-2">{{ m }} · {{ x }}</span>{% endfor %}{% else %}{{ a.monto }}{% endif %} {% if a.solicitud %}· Requiere solicitud{% endif %} · {{ a.nota }}</p>{% endfor %}

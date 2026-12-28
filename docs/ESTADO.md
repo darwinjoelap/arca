@@ -397,3 +397,11 @@ Servicio tareas configurado en Railway. Falta validar en registros recientes la 
 ## Siguiente — por decidir
 
 Repaso visual del resto de pantallas; offline para traslados y cuenta personal; aviso de morosidad de cuotas.
+
+## Candidato local · gestión presupuestaria regional sobre 4174aa9
+
+Rama feature/arcadeo-launch. Presupuestos en la navegación regional, edición por caja en la casa, publicación versionada, entrega, devolución, revisión, aprobación, modificaciones y ejecución. El comparativo local usa el calendario vigente. La propuesta regional se consulta en Planificación y versiones. Ver A-98. No se ha publicado ni migrado producción.
+
+Migración presupuestos.0002_planes_regionales aditiva. Sin reclasificación de personas ni actualización de presupuestos anteriores. Ensayos en PostgreSQL 18.6 aislado desde cero y sobre una copia lógica coherente reciente de 18.7. Se omitieron solo las instrucciones internas pg_attver incompatibles con el servidor de ensayo. Coincidieron recuentos y huellas de las 44 tablas de control antes y después, excluyendo los campos nuevos. Copia retirada. Suite local de 517 pruebas aprobadas. Chrome sin interfaz gráfica con datos sintéticos a 390, 768 y 1366 px. Capturas fuera del repositorio. Validación física y CI remoto pendientes.
+
+Siguiente paso: revisar alcance de A-98 y obtener autorización de publicación. El diagnóstico de la ficha heredada continúa por separado y en privado. No dar acceso ni cambiar tipos como efecto de esta migración.

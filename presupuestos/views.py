@@ -51,6 +51,8 @@ def crear(request):
         get_object_or_404(Ejercicio.objects.select_for_update(), organizacion=request.organizacion,
                           pk=form.cleaned_data["ejercicio"].pk, cerrado=False)
         presupuesto = form.save()
+        from .planes import asignar
+        asignar(presupuesto)
         registrar(request, Accion.CREAR_PRESUPUESTO, modelo="Presupuesto", objeto_id=presupuesto.pk,
                   descripcion=f"{presupuesto} ({presupuesto.moneda})")
         messages.success(request, "Presupuesto creado. Ahora asigna el monto mensual de cada concepto.")
@@ -101,6 +103,8 @@ def _leer_monto(texto):
 def editar(request, pk):
     """Una sola pantalla con todos los conceptos de la caja y su monto mensual."""
     presupuesto = _presupuesto(request, pk, bloquear=True)
+    if presupuesto.regional:
+        return redirect("presupuestos:plan", pk=pk)
     if not presupuesto.editable:
         messages.info(request, "Solo se puede modificar un borrador de un ejercicio abierto.")
         return redirect("presupuestos:detalle", pk=pk)
@@ -112,10 +116,29 @@ def editar(request, pk):
     partidas = {p.concepto_id: p for p in presupuesto.partidas.all()}
     errores, errores_nuevos, nuevos = {}, {}, []
 
+    from .planes import meses, numero
+    from django.core.exceptions import ValidationError
+    fechas = meses(presupuesto)
     if request.method == "POST":
         cambios = []
+        calendarios = {}
         for concepto in conceptos:
             monto = _leer_monto(request.POST.get(f"monto_{concepto.pk}"))
+            modo = request.POST.get(f"modo_{concepto.pk}", "fijo")
+            if modo not in ("fijo", "variable", "extraordinario"):
+                errores[concepto.pk] = "Modalidad inválida."
+                continue
+            if modo != "fijo":
+                try:
+                    valores = {mes: numero(request.POST.get(f"mes_{concepto.pk}_{mes}")) for mes in fechas}
+                except ValidationError:
+                    errores[concepto.pk] = "Revise los importes por mes."
+                    continue
+                if modo == "extraordinario" and sum(Decimal(x) > 0 for x in valores.values()) != 1:
+                    errores[concepto.pk] = "Indique un único mes."
+                    continue
+                calendarios[concepto.pk] = (modo, valores)
+                monto = Decimal(0)
             if monto is None:
                 errores[concepto.pk] = "Escribe un número mayor o igual a cero."
                 continue
@@ -123,6 +146,10 @@ def editar(request, pk):
                 concepto, monto, bool(request.POST.get(f"solicitud_{concepto.pk}")),
                 (request.POST.get(f"nota_{concepto.pk}") or "").strip()[:200],
             ))
+        con_plan = {c.pk for c, m, _, _ in cambios if m or c.pk in calendarios}
+        for c in conceptos:
+            if c.pk in con_plan and c.padre_id in con_plan:
+                errores[c.pk] = "No sume una partida principal y su subpartida."
         # Conceptos que aún no existen: se escriben aquí y pasan al catálogo.
         for tipo in ("ingreso", "egreso"):
             nombre = " ".join((request.POST.get(f"nuevo_{tipo}_nombre") or "").split())[:80]
@@ -153,7 +180,7 @@ def editar(request, pk):
                     partidas[concepto.pk] = None
                 for concepto, monto, solicitud, nota in cambios[:len(cambios) - len(nuevos)]:
                     partida = partidas.get(concepto.pk)
-                    vacia = not monto and not solicitud and not nota
+                    vacia = not monto and not solicitud and not nota and concepto.pk not in calendarios
                     if partida is None and vacia:
                         continue
                     if partida is not None and vacia:
@@ -162,11 +189,12 @@ def editar(request, pk):
                     partida = partida or PartidaPresupuestaria(
                         organizacion=request.organizacion, presupuesto=presupuesto, concepto=concepto
                     )
+                    partida.modalidad, partida.calendario = calendarios.get(concepto.pk, ("fijo", {}))
                     partida.monto_mensual, partida.requiere_solicitud, partida.nota = monto, solicitud, nota
                     partida.save()
             total = sum((m for c, m, _, _ in cambios if c.tipo == "egreso"), Decimal("0"))
             registrar(request, Accion.EDITAR_PRESUPUESTO, modelo="Presupuesto", objeto_id=presupuesto.pk,
-                      descripcion=f"{presupuesto}: egresos mensuales {presupuesto.moneda} {total:.2f}")
+                      descripcion=f"{presupuesto}: egresos mensuales fijos {presupuesto.moneda} {total:.2f}")
             if nuevos:
                 messages.success(request, "Presupuesto guardado. Se agregaron a Conceptos: "
                                  + ", ".join(n for _, n, *_ in nuevos) + ".")
@@ -181,15 +209,18 @@ def editar(request, pk):
         partida = partidas.get(concepto.pk)
         enviado = request.method == "POST"
         filas.append({
+            "modo": request.POST.get(f"modo_{concepto.pk}") if enviado else (partida.modalidad if partida else "fijo"),
+            "meses": [(m, request.POST.get(f"mes_{concepto.pk}_{m}", "") if enviado else
+                       (partida.calendario.get(m, "") if partida else "")) for m in fechas],
             "concepto": concepto,
             "monto": request.POST.get(f"monto_{concepto.pk}", "") if enviado else (
-                f"{partida.monto_mensual:.2f}" if partida and partida.monto_mensual else ""),
+                format(partida.monto_mensual, ".4f" if partida.monto_mensual % Decimal("0.01") else ".2f") if partida and partida.monto_mensual else ""),
             "solicitud": bool(request.POST.get(f"solicitud_{concepto.pk}")) if enviado else bool(partida and partida.requiere_solicitud),
             "nota": request.POST.get(f"nota_{concepto.pk}", "") if enviado else (partida.nota if partida else ""),
             "error": errores.get(concepto.pk),
         })
     return render(request, "presupuestos/editar.html", {
-        "p": presupuesto,
+        "p": presupuesto, "fechas": fechas,
         "ingresos": [f for f in filas if f["concepto"].tipo == "ingreso"],
         "egresos": [f for f in filas if f["concepto"].tipo == "egreso"],
         "hay_errores": bool(errores or errores_nuevos),
@@ -204,6 +235,8 @@ def editar(request, pk):
 @transaction.atomic
 def aprobar(request, pk):
     presupuesto = _presupuesto(request, pk, bloquear=True)
+    if presupuesto.regional:
+        raise PermissionDenied
     if presupuesto.editable:
         presupuesto.estado = Presupuesto.Estado.APROBADO
         presupuesto.aprobado_por = request.user
@@ -219,6 +252,8 @@ def aprobar(request, pk):
 @transaction.atomic
 def reabrir(request, pk):
     presupuesto = _presupuesto(request, pk, bloquear=True)
+    if presupuesto.regional:
+        raise PermissionDenied
     if presupuesto.estado == Presupuesto.Estado.APROBADO and not presupuesto.ejercicio.cerrado:
         presupuesto.estado = Presupuesto.Estado.BORRADOR
         presupuesto.save(update_fields=["estado"])
@@ -232,6 +267,8 @@ def reabrir(request, pk):
 @transaction.atomic
 def eliminar(request, pk):
     presupuesto = _presupuesto(request, pk, bloquear=True)
+    if presupuesto.regional:
+        raise PermissionDenied
     if not presupuesto.editable:
         messages.error(request, "Solo se puede eliminar un borrador de un ejercicio abierto.")
         return redirect("presupuestos:detalle", pk=pk)

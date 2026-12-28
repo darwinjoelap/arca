@@ -23,6 +23,7 @@
 {% if region and "observar" in caps and "estadisticas" in caps and "comparar" in caps and "reportes" in caps and "finanzas" in caps %}<a href="/regional/analisis/?region={{ region.pk }}" {% if recurso == "analisis" %}aria-current="page"{% endif %}>Análisis</a>{% endif %}
 {% if region and "observar" in caps and "miembros" in caps and "reportes" in caps and "comparar" in caps and "estadisticas" in caps %}<a href="/regional/identidad/{{ region.pk }}/" {% if recurso == "identidad" %}aria-current="page"{% endif %}>Miembros</a>{% endif %}
 {% if region and "catalogo" in caps %}<a href="/regional/{{ region.pk }}/catalogo/" {% if recurso == "catalogo" %}aria-current="page"{% endif %}>Catálogo</a>{% endif %}
+{% if region and "presupuestos" in caps %}<a href="{% url 'plan_panel' region.pk %}" {% if recurso == "presupuestos" %}aria-current="page"{% endif %}>Presupuestos</a>{% endif %}
 {% if region and "delegar" in caps %}<a href="/regional/{{ region.pk }}/usuarios/" {% if recurso == "usuarios" or recurso == "tipos" %}aria-current="page"{% endif %}>Usuarios y permisos</a>{% elif region and not user.is_superuser %}
 {% if "editar_casas" in caps %}<a href="/regional/{{ region.pk }}/contactos/">Contactos</a>{% endif %}
 {% if "tipos_miembro" in caps %}<a href="/regional/{{ region.pk }}/perfiles/">Tipos de miembro</a>{% endif %}{% endif %}

@@ -1,0 +1,62 @@
+{% load arca l10n %}
+{% if region %}<a href="{% url 'plan_panel' region.pk %}">← Presupuestos</a>{% else %}<a href="{% url 'presupuestos:detalle' p.pk %}">← Ejecución</a>{% endif %}
+<h1 class="h3 mt-3">{{ p.organizacion.nombre }} · {{ p.caja.nombre }}</h1>
+<p>{{ p.ejercicio.nombre }} · {{ p.moneda }} · {{ p.plantilla|default:"Plan local" }} · {{ p.get_etapa_display|default:p.get_estado_display }}</p>
+{% if p.estado == "aprobado" and p.flujo != "aprobado" %}<div class="alert alert-info">Modificación pendiente. Sigue vigente el último presupuesto aprobado.</div>{% endif %}
+{% if aviso %}<p class="alert alert-info">{{ aviso }}</p>{% endif %}
+{% if error %}<div role="alert" class="alert alert-danger">{{ error }}</div>{% endif %}
+{% if p.plantilla %}<div class="card p-3 mb-3"><h2 class="h5">Estructura regional</h2>
+{% for r in p.plantilla.lineas %}<div {% if r.padre %}class="ms-3"{% endif %}>{{ r.codigo }} · {{ r.nombre }} · {{ r.tipo }} {% if r.obligatoria %} · Obligatoria{% endif %} {% if r.referencia %} · Referencia {{ r.referencia }} {{ p.moneda }}{% endif %} <small>{{ r.descripcion }}</small></div>{% endfor %}</div>{% endif %}
+{% if p.nota %}<p>{{ p.nota }}</p>{% endif %}
+{% if editar %}
+<p class="small">Seleccione conceptos vinculados al catálogo regional. Si falta una partida, Dirección debe asociarla en el catálogo. Use el importe fijo o complete los meses. Para un extraordinario indique un solo mes.</p>
+<form method="post" id="partidas-plan">{% csrf_token %}<input name="revision" type="hidden" value="{{ p.revision|unlocalize }}">
+{% for k,c,r,regla,v,meses in campos %}
+<details class="card p-3 mb-2" {% if v %}open{% endif %}><summary>{{ regla.codigo|default:"Particular" }} · {{ r.nombre }} / {{ c.nombre }} · {{ c.tipo }}</summary>
+<label class="my-2"><input type="checkbox" name="usar_{{ k }}" {% if v %}checked{% endif %}> Incluir en el plan</label>
+<div class="row g-2">
+<label class="col-sm-4">Modalidad<select class="form-select" name="modo_{{ k }}"><option value="fijo">Mensual fijo</option><option value="variable" {% if v.modo == "variable" %}selected{% endif %}>Por mes</option><option value="extraordinario" {% if v.modo == "extraordinario" %}selected{% endif %}>Extraordinario</option></select></label>
+<label class="col-sm-3">Fijo mensual<input class="form-control" inputmode="decimal" value="{{ v.monto }}" name="monto_{{ k }}"></label>
+<label class="col-sm-5">Especificación<input class="form-control" name="nota_{{ k }}" maxlength="200" value="{{ v.nota }}"></label>
+{% for m,x in meses %}<label class="col-6 col-md-3 col-xl-2">{{ m }}<input class="form-control" name="mes_{{ k }}_{{ m }}" inputmode="decimal" value="{{ x }}"></label>{% endfor %}</div>
+<label><input type="checkbox" name="sol_{{ k }}" {% if v.solicitud %}checked{% endif %}> Requiere solicitud</label></details>
+{% empty %}<p>No hay conceptos vinculados disponibles.</p>{% endfor %}
+<label>Justificación <input name="motivo" required class="form-control"></label>
+<button class="btn btn-dark" name="accion" value="{% if region %}corregir{% else %}guardar{% endif %}">Guardar cambios</button></form>
+<script>
+document.querySelectorAll("#partidas-plan details").forEach(fila => {
+  const modo = fila.querySelector("select");
+  const incluir = fila.querySelector('[name^="usar_"]');
+  function ajustar() {
+    const fijo = modo.value === "fijo";
+    fila.querySelectorAll("input,select").forEach(campo => {
+      if (campo !== incluir) campo.disabled = !incluir.checked;
+      if (campo.name.startsWith("mes_") || campo.name.startsWith("monto_")) {
+        const ocultar = campo.name.startsWith("mes_") ? fijo : !fijo;
+        campo.parentElement.hidden = ocultar;
+        campo.disabled = ocultar || !incluir.checked;
+      }
+    });
+  }
+  incluir.addEventListener("change", ajustar);
+  modo.addEventListener("change", ajustar);
+  ajustar();
+});
+</script>{% endif %}
+<h2 class="h5 mt-4">Propuesta guardada · {{ p.moneda }}</h2>
+{% include "presupuestos/_lineas.html" with datos=plan %}
+<div class="table-responsive"><table class="table"><thead><tr><th>Mes</th><th>Ingresos</th><th>Egresos</th><th>Resultado</th></tr></thead>
+<tbody>{% for m,i,e,r in totales %}<tr><th>{{ m }}</th><td>{{ i|monto }}</td><td>{{ e|monto }}</td><td>{{ r|monto }}</td></tr>{% endfor %}</tbody></table></div>
+{% if enviar or modificar or revisor and p.flujo == "enviado" or revisor and p.flujo == "revision" or aprobar and p.flujo == "revision" %}
+<form class="d-flex gap-2 flex-wrap align-items-end" method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ p.revision|unlocalize }}">
+<label>Motivo u observaciones<input class="form-control" required name="motivo"></label>
+{% if enviar %}<button class="btn btn-dark" name="accion" value="enviar">Enviar propuesta guardada</button>{% endif %}
+{% if modificar %}<button class="btn btn-dark" name="accion" value="modificar">Solicitar modificación</button>{% endif %}
+{% if revisor and p.flujo == "enviado" %}<button class="btn btn-dark" name="accion" value="revisar">Iniciar revisión</button>{% endif %}
+{% if revisor and p.flujo == "enviado" or revisor and p.flujo == "revision" %}<button class="btn btn-outline-dark" name="accion" value="devolver">Devolver a la casa</button>{% endif %}
+{% if aprobar and p.flujo == "revision" %}<label>Contraseña actual<input type="password" autocomplete="current-password" name="clave_actual" class="form-control"></label><button class="btn btn-dark" name="accion" value="aprobar">Aprobar versión guardada</button>{% endif %}
+</form>{% endif %}
+<h2 class="h5 mt-4">Historial de modificaciones</h2>
+{% for v in versiones %}<details class="card p-2 mb-2"><summary>{{ v.numero }} · {{ v.accion|capfirst }} · {{ v.fecha }} · {{ v.actor }} · {{ v.motivo }}</summary>
+{% include "presupuestos/_lineas.html" with datos=v.datos %}
+{% for k,par in v.cambios.items %}<p>{{ par.0.nombre|default:par.1.nombre }} · {{ par.0.modo|default:"Alta" }} {{ par.0.monto }} → {{ par.1.modo|default:"Retirada" }} {{ par.1.monto }}</p>{% endfor %}</details>{% empty %}Sin versiones anteriores.{% endfor %}

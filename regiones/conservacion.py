@@ -82,6 +82,8 @@ def evaluar(casa, bloquear=False):
         motivos.append("Existen fechas financieras futuras que requieren revisión.")
     if series[Cuenta].exclude(saldo_inicial=0).exists():
         motivos.append("Saldo inicial sin fecha financiera verificable.")
+    if series[Presupuesto].filter(revision__gt=0).exists():
+        motivos.append("Existe historial de planificación presupuestaria.")
     if series[Presupuesto].exclude(estado="borrador").exists():
         motivos.append("Presupuesto aprobado sujeto a conservación.")
     if series[Membresia].filter(tipo__tiene_cuenta_personal=True).exists():

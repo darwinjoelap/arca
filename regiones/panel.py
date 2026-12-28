@@ -183,8 +183,8 @@ def tabla(casa, seccion, q, ctx):
         return ["Fecha", "Miembro", "Concepto", "Tipo", ctx["moneda"]], filas.values_list(
             "fecha", "membresia__nombre_visible", "concepto__nombre", "tipo", monto)
     columnas = {
-        "partidas": ("presupuesto__ejercicio__nombre", "concepto__nombre", "presupuesto__moneda", "monto_mensual"),
-        "presupuestos": ("ejercicio__nombre", "caja__nombre", "moneda", "estado"),
+        "partidas": ("presupuesto__ejercicio__nombre", "concepto__nombre", "presupuesto__moneda", "modalidad", "monto_mensual", "calendario"),
+        "presupuestos": ("ejercicio__nombre", "caja__nombre", "moneda", "estado", "etapa"),
         "cuotas": ("membresia__nombre_visible", "concepto__nombre", "moneda", "monto"),
         "anticipos": ("fecha", "estado_actual", "cuenta__moneda", "monto", "pendiente_actual"),
         "arqueos": ("fecha", "cuenta__nombre", "cuenta__moneda", "saldo_sistema", "contado"),

@@ -3,7 +3,7 @@
 {% block titulo_topbar %}Editar presupuesto{% endblock %}
 {% block contenido %}
 <h1 class="h3 mb-1">{{ p.caja.nombre }} · Ejercicio {{ p.ejercicio.nombre }}</h1>
-<p class="text-muted mb-4">Monto <strong>mensual</strong> por concepto, en {{ p.get_moneda_display|lower }}. Deja en blanco lo que no lleva presupuesto.</p>
+<p class="text-muted mb-4">Monto fijo o calendario por concepto, en {{ p.get_moneda_display|lower }}. Deja en blanco lo que no lleva presupuesto.</p>
 {% if hay_errores %}<div class="alert alert-danger">Hay datos que no se pudieron guardar. Revisa los marcados.</div>{% endif %}
 
 <form method="post" novalidate class="presupuesto-grid">
@@ -11,11 +11,12 @@
   {% include "presupuestos/_bloque_editar.html" with titulo="Ingresos" filas=ingresos clave="ingreso" n=nuevo.ingreso %}
   {% include "presupuestos/_bloque_editar.html" with titulo="Egresos" filas=egresos clave="egreso" n=nuevo.egreso %}
 
+  <label>Mes de consulta<select class="form-select" id="mes-previsto">{% for m in fechas %}<option>{{ m }}</option>{% endfor %}</select></label>
   <div class="card card-arca mb-3" style="max-width: 900px;"><div class="card-body d-flex flex-wrap justify-content-between gap-3">
     <div><span class="text-muted small d-block">Ingresos al mes</span><span class="fw-bold monto" id="total-ingreso">0,00</span></div>
     <div><span class="text-muted small d-block">Egresos al mes</span><span class="fw-bold monto" id="total-egreso">0,00</span></div>
     <div><span class="text-muted small d-block">Resultado al mes</span><span class="fw-bold monto" id="total-resultado">0,00</span></div>
-    <div><span class="text-muted small d-block">Egresos al año</span><span class="fw-bold monto" id="total-anual">0,00</span></div>
+    <div><span class="text-muted small d-block">Egresos del ejercicio</span><span class="fw-bold monto" id="total-anual">0,00</span></div>
   </div></div>
 
   <button type="submit" class="btn btn-arca-primary">Guardar presupuesto</button>
@@ -34,19 +35,32 @@
     var n = parseFloat(texto);
     return isNaN(n) || n < 0 ? 0 : n;
   }
-  function sumar(tipo) {
-    var total = 0;
-    document.querySelectorAll('input.monto-mensual[data-tipo="' + tipo + '"]').forEach(function (i) { total += leer(i.value); });
+  const mes = document.getElementById("mes-previsto");
+  function sumar(tipo, periodo) {
+    let total = 0;
+    document.querySelectorAll('input.monto-mensual[data-tipo="' + tipo + '"]').forEach(i => {
+      const fila = i.closest("tr");
+      const modo = fila.querySelector("select");
+      const fijo = !modo || modo.value === "fijo";
+
+      total += leer(fijo ? i.value : fila.querySelector('[name$="_' + periodo + '"]').value);
+    });
     return total;
   }
   function actualizar() {
-    var ing = sumar("ingreso"), egr = sumar("egreso");
+    document.querySelectorAll(".presupuesto-grid tr select").forEach(modo => {
+      const fila = modo.closest("tr");
+      fila.querySelector("input.monto-mensual").disabled = modo.value !== "fijo";
+      fila.querySelectorAll('[name^="mes_"]').forEach(e => e.disabled = modo.value === "fijo");
+    });
+    const ing = sumar("ingreso", mes.value), egr = sumar("egreso", mes.value);
     document.getElementById("total-ingreso").textContent = formato.format(ing);
     document.getElementById("total-egreso").textContent = formato.format(egr);
     document.getElementById("total-resultado").textContent = formato.format(ing - egr);
-    document.getElementById("total-anual").textContent = formato.format(egr * 12);
+    document.getElementById("total-anual").textContent = formato.format(
+      Array.from(mes.options).reduce((s,m) => s+sumar("egreso",m.value),0));
   }
-  document.querySelectorAll("input.monto-mensual").forEach(function (i) { i.addEventListener("input", actualizar); });
+  document.querySelector(".presupuesto-grid").addEventListener("input", actualizar);
   actualizar();
 })();
 </script>

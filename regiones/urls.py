@@ -7,7 +7,13 @@ from .miembros import miembros
 
 from .identidad import identidad
 
+from presupuestos import regional
+
 urlpatterns = [
+    path("presupuestos/<int:region_id>/", regional.panel, name="plan_panel"),
+    path("presupuestos/<int:region_id>/nueva/", regional.plantilla, name="plan_nueva"),
+    path("presupuestos/<int:region_id>/plantilla/<int:pk>/", regional.plantilla, name="plan_plantilla"),
+    path("presupuestos/<int:region_id>/revisar/<int:pk>/", regional.revisar, name="plan_revision"),
     path("identidad/<int:region_id>/", identidad),
     path("miembros/<int:region_id>/", miembros),
     path("monitor/", monitor),

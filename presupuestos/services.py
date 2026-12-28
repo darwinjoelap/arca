@@ -145,8 +145,8 @@ def comparativo(presupuesto, mes):
         linea = Linea(
             concepto=concepto, tipo=concepto.tipo, nombre=concepto.nombre,
             grupo=concepto.padre.nombre if concepto.padre_id else "",
-            presupuesto_mes=partida.monto_mensual if partida else CERO,
-            presupuesto_acumulado=(partida.monto_mensual * n) if partida else CERO,
+            presupuesto_mes=partida.previsto(inicio_mes) if partida else CERO,
+            presupuesto_acumulado=sum(partida.previsto(m) for m in meses_del_ejercicio(ejercicio)[:n]) if partida else CERO,
             real_mes=del_mes.get(clave, CERO), real_acumulado=acumulado.get(clave, CERO),
             requiere_solicitud=bool(partida and partida.requiere_solicitud),
             nota=partida.nota if partida else "", tiene_partida=partida is not None,
@@ -189,12 +189,12 @@ def estado_de_partida(organizacion, caja_id, concepto_id, fecha, excluir=None):
         return None
     partida = (
         PartidaPresupuestaria.objects.filter(
-            organizacion=organizacion, concepto_id=concepto_id, concepto__tipo="egreso", monto_mensual__gt=0,
+            organizacion=organizacion, concepto_id=concepto_id, concepto__tipo="egreso",
             presupuesto__caja_id=caja_id, presupuesto__ejercicio=ejercicio,
             presupuesto__estado=Presupuesto.Estado.APROBADO,
         ).select_related("presupuesto", "concepto").first()
     )
-    if partida is None:
+    if partida is None or not partida.previsto(fecha):
         return None
     moneda = partida.presupuesto.moneda
     campo = "monto_usd" if moneda == "USD" else "monto_ves"
@@ -209,5 +209,5 @@ def estado_de_partida(organizacion, caja_id, concepto_id, fecha, excluir=None):
     ejecutado = movimientos.aggregate(t=Sum(campo))["t"] or CERO
     return {
         "concepto": partida.concepto.nombre, "moneda": moneda, "mes": f"{MESES[fecha.month - 1]} de {fecha.year}",
-        "presupuesto": partida.monto_mensual, "ejecutado": ejecutado, "disponible": partida.monto_mensual - ejecutado,
+        "presupuesto": partida.previsto(fecha), "ejecutado": ejecutado, "disponible": partida.previsto(fecha) - ejecutado,
     }

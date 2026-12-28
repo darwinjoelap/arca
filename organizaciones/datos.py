@@ -153,10 +153,10 @@ def exportar(organizacion):
         "presupuesto", "presupuesto__caja", "presupuesto__ejercicio", "concepto"
     ).order_by("presupuesto__ejercicio__fecha_inicio", "presupuesto__caja__nombre", "concepto__nombre")
     _hoja(libro, "Presupuesto", [("Ejercicio", 12), ("Caja", 22), ("Estado", 12), ("Moneda", 9), ("Tipo", 10),
-                                  ("Concepto", 30), ("Monto mensual", 16), ("Requiere solicitud", 12), ("Nota", 30)], [
+                                  ("Concepto", 30), ("Monto mensual", 16), ("Requiere solicitud", 12), ("Nota", 30), ("Modalidad", 16), ("Por mes", 55)], [
         (p.presupuesto.ejercicio.nombre, p.presupuesto.caja.nombre, p.presupuesto.get_estado_display(),
          p.presupuesto.moneda, p.concepto.get_tipo_display(), p.concepto.nombre, p.monto_mensual,
-         p.requiere_solicitud, p.nota) for p in partidas
+         p.requiere_solicitud, p.nota, p.modalidad, ", ".join(f"{k}: {v}" for k, v in sorted(p.calendario.items()))) for p in partidas
     ])
 
     cuotas = CuotaMiembro.objects.filter(organizacion=o).select_related("membresia", "membresia__user", "concepto")
