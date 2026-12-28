@@ -1,0 +1,50 @@
+{% load l10n %}
+{% if entregas %}
+<section aria-label="Entregas regionales" class="my-4">
+  <h2 class="h5">{% if region %}Seguimiento de entregas{% else %}Plantillas recibidas{% endif %}</h2>
+  <div class="row g-3">
+  {% for e in entregas %}
+    <div class="col-12 col-xl-6">
+      <article class="card card-arca h-100 p-3">
+        <div class="d-flex flex-wrap align-items-center gap-2 justify-content-between">
+          <h3 class="h6 mb-0">{% if region %}{{ e.organizacion.nombre }}{% else %}{{ e.plantilla }}{% endif %}</h3>
+          <span class="badge {% if e.estado == 'pendiente' %}text-bg-warning{% elif e.presupuesto_id %}text-bg-success{% else %}text-bg-light{% endif %}">
+            {% if e.presupuesto_id %}{{ e.presupuesto.get_etapa_display }}{% else %}{{ e.get_estado_display }}{% endif %}
+          </span>
+        </div>
+        <p class="small text-muted my-2">{% if region %}{{ e.plantilla }} · {% endif %}{{ e.plantilla.desde|date:"d/m/Y" }} – {{ e.plantilla.hasta|date:"d/m/Y" }} · {{ e.plantilla.moneda }}{% if e.caja %} · {{ e.caja }}{% endif %}</p>
+        {% if e.detalle %}<p class="mb-2">{{ e.detalle }}</p>{% endif %}
+        {% if e.presupuesto_id %}
+          <div>{% if region %}
+            <a class="btn btn-sm btn-outline-dark" href="{% url 'plan_revision' region.pk e.presupuesto_id %}">Ver propuesta</a>
+          {% else %}
+            <a class="btn btn-sm btn-arca-primary" href="{% url 'presupuestos:plan' e.presupuesto_id %}">{% if e.presupuesto.editable %}Revisar borrador{% else %}Planificación y versiones{% endif %}</a>
+          {% endif %}</div>
+        {% elif e.estado == 'pendiente' and direccion %}
+          <form method="post" action="{% url 'presupuestos:recibir' e.pk %}">{% csrf_token %}
+            {% if cajas|length > 1 %}
+            <label class="d-block small mb-2">Caja de destino
+              <select class="form-select" required name="caja">
+                <option value="">Seleccione una caja</option>
+                {% for c in cajas %}<option value="{{ c.pk|unlocalize }}" {% if e.caja_id == c.pk %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+              </select>
+            </label>
+            {% endif %}
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <button class="btn btn-sm btn-arca-primary">Completar entrega</button>
+              {% if e.falta_ejercicio %}<a href="{% url 'organizaciones:ejercicio_lista' %}">Ejercicios</a>{% endif %}
+              {% if not cajas %}<a href="{% url 'finanzas:caja_lista' %}">Cajas</a>{% endif %}
+              {% if e.falta_asociacion %}<a href="/organizacion/catalogo/">Catálogo regional</a>{% endif %}
+            </div>
+          </form>
+        {% endif %}
+        {% if region %}<small class="text-muted mt-2">Entrega actualizada el {{ e.actualizada|date:"d/m/Y H:i" }}</small>
+        {% if e.eventos|length > 1 %}<details class="small mt-1"><summary>Historial de entrega</summary>
+          {% for evento in e.eventos %}<div>{{ evento.fecha|slice:":10" }} · {{ evento.detalle|default:"Borrador creado" }} · Usuario {{ evento.actor }}</div>{% endfor %}
+        </details>{% endif %}{% endif %}
+      </article>
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}

@@ -3,6 +3,7 @@
 <h1 class="h3 mt-3">{{ p.organizacion.nombre }} · {{ p.caja.nombre }}</h1>
 <p>{{ p.ejercicio.nombre }} · {{ p.moneda }} · {{ p.plantilla|default:"Plan local" }} · {{ p.get_etapa_display|default:p.get_estado_display }}</p>
 {% if p.estado == "aprobado" and p.flujo != "aprobado" %}<div class="alert alert-info">Modificación pendiente. Sigue vigente el último presupuesto aprobado.</div>{% endif %}
+{% if precargado and editar %}<p class="alert alert-info">Borrador recibido. La referencia mensual se carga una vez por partida obligatoria. Puede repartir el importe entre conceptos asociados. Revise y guarde los cambios antes de enviar.</p>{% endif %}
 {% if aviso %}<p class="alert alert-info">{{ aviso }}</p>{% endif %}
 {% if error %}<div role="alert" class="alert alert-danger">{{ error }}</div>{% endif %}
 {% if p.plantilla %}<div class="card p-3 mb-3"><h2 class="h5">Estructura regional</h2>
@@ -11,12 +12,12 @@
 {% if editar %}
 <p class="small">Seleccione conceptos vinculados al catálogo regional. Si falta una partida, Dirección debe asociarla en el catálogo. Use el importe fijo o complete los meses. Para un extraordinario indique un solo mes.</p>
 <form method="post" id="partidas-plan">{% csrf_token %}<input name="revision" type="hidden" value="{{ p.revision|unlocalize }}">
-{% for k,c,r,regla,v,meses in campos %}
+{% for k,c,r,regla,v,meses,sugerencia in campos %}
 <details class="card p-3 mb-2" {% if v %}open{% endif %}><summary>{{ regla.codigo|default:"Particular" }} · {{ r.nombre }} / {{ c.nombre }} · {{ c.tipo }}</summary>
 <label class="my-2"><input type="checkbox" name="usar_{{ k }}" {% if v %}checked{% endif %}> Incluir en el plan</label>
 <div class="row g-2">
 <label class="col-sm-4">Modalidad<select class="form-select" name="modo_{{ k }}"><option value="fijo">Mensual fijo</option><option value="variable" {% if v.modo == "variable" %}selected{% endif %}>Por mes</option><option value="extraordinario" {% if v.modo == "extraordinario" %}selected{% endif %}>Extraordinario</option></select></label>
-<label class="col-sm-3">Fijo mensual<input class="form-control" inputmode="decimal" value="{{ v.monto }}" name="monto_{{ k }}"></label>
+<label class="col-sm-3">Fijo mensual<input class="form-control" inputmode="decimal" value="{{ v.monto|default:sugerencia }}" name="monto_{{ k }}"></label>
 <label class="col-sm-5">Especificación<input class="form-control" name="nota_{{ k }}" maxlength="200" value="{{ v.nota }}"></label>
 {% for m,x in meses %}<label class="col-6 col-md-3 col-xl-2">{{ m }}<input class="form-control" name="mes_{{ k }}_{{ m }}" inputmode="decimal" value="{{ x }}"></label>{% endfor %}</div>
 <label><input type="checkbox" name="sol_{{ k }}" {% if v.solicitud %}checked{% endif %}> Requiere solicitud</label></details>

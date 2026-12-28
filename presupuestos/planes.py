@@ -162,6 +162,9 @@ def transicion(request, pk, region=None):
     accion = datos.get("accion")
     motivo = datos.get("motivo", "").strip()
     exigir(motivo, "Indique motivo, justificación u observaciones.")
+    if region:
+        # Mismo orden de bloqueo que al publicar y completar entregas.
+        Region.objects.select_for_update().get(pk=region.pk, activa=True)
     alcance = {"organizacion__region": region} if region else {"organizacion": request.organizacion}
     p = Presupuesto.objects.select_related("ejercicio", "organizacion").select_for_update(
         of=("self", "ejercicio", "organizacion")).get(pk=pk, **alcance)
@@ -204,6 +207,8 @@ def transicion(request, pk, region=None):
         aplicar(p, p.propuesta, actor)
     else:
         if accion == "enviar":
+            exigir(not p.historial.filter(numero=p.revision, accion="distribuir").exists(),
+                   "Revise los importes y guarde la propuesta antes de enviarla.")
             validar(p.propuesta, filas, reglas)
         p.etapa = {"enviar": "enviado", "revisar": "revision", "devolver": "devuelto"}[accion]
     registrar(p, request.user, accion, motivo, p.propuesta)
@@ -299,6 +304,9 @@ def guardar_plantilla(request, region, pk):
     t.casas.set(casas)
     registrar(t, request.user, accion, motivo, dict(nombre=t.nombre, desde=str(t.desde), hasta=str(t.hasta),
               moneda=t.moneda, lineas=t.lineas, todas=t.todas, casas=[o.pk for o in casas]))
+    if accion == "publicar":
+        from .entregas import distribuir
+        distribuir(t, request.user)
     return t
 
 

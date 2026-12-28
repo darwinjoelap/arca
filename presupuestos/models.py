@@ -170,3 +170,33 @@ class VersionPlan(models.Model):
             models.CheckConstraint(condition=Q(presupuesto=None, plantilla__isnull=False) |
                                    Q(plantilla=None, presupuesto__isnull=False), name="version_plan_origen"),
         ]
+
+
+class Entrega(ModeloDeOrganizacion):
+    """Destino efectivo de una publicación. No sustituye el presupuesto por caja."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Configuración pendiente"
+        CREADA = "creada", "Borrador creado"
+        EXISTENTE = "existente", "Presupuesto existente"
+        SUPERADA = "superada", "Sustituida por otra versión"
+
+    plantilla = models.ForeignKey(Plantilla, on_delete=models.PROTECT, related_name="entregas")
+    presupuesto = models.OneToOneField(Presupuesto, on_delete=models.PROTECT, null=True, related_name="entrega")
+    caja = models.ForeignKey("finanzas.Caja", on_delete=models.SET_NULL, null=True)
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PENDIENTE)
+    detalle = models.TextField(blank=True)
+    eventos = models.JSONField(default=list, editable=False)
+    falta_ejercicio = models.BooleanField(default=False)
+    falta_asociacion = models.BooleanField(default=False)
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+    responsable = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["plantilla", "organizacion"], name="una_entrega_por_casa_version"),
+            models.CheckConstraint(condition=Q(estado="creada", presupuesto__isnull=False) |
+                                   (~Q(estado="creada") & Q(presupuesto=None)), name="entrega_con_borrador"),
+        ]
+        ordering = ["-plantilla_id", "organizacion_id"]

@@ -87,3 +87,7 @@ Usar presupuestos/planes.py para guardar y resolver propuestas con bloqueo, revi
 Usar TipoCompartido.permite_pendiente y admite_acceso en altas, cambios, importación y traslados. El estado se deduce de la ficha sin usuario y del perfil estándar Residente. Preservar su cuenta personal y el historial. Nunca crear accesos al homologar. La activación posterior corresponde al Director de la misma casa vigente con la ficha activa y un identificador global libre. Exigir usuario para cargos directivos. Probar cambios de tipo, activación repetida, traslados y aislamiento.
 
 A-98 se aplica por pertenencia a región, también sin plantilla. Mantener la remisión exclusiva de Dirección y los permisos regionales diferenciados. No habilitar una ruta local alternativa por ausencia de plantilla o de revisor.
+
+## Distribución presupuestaria · A-100
+
+Al publicar usar guardar_plantilla y distribuir dentro de la misma transacción. Resolver por región, versión, casa vigente, ejercicio abierto con fechas exactas y caja activa de la casa. Mantener el bloqueo regional antes de crear o completar. No escribir al consultar. Solo Dirección de la misma casa completa entregas pendientes por POST. Una referencia mensual corresponde a una partida, aunque existan varios conceptos locales. Los agrupadores no suman. Registrar los cambios de entrega y conservar VersionPlan. Verificar doble publicación y finalización simultánea con conexiones independientes. No crear partidas contables antes de la aprobación.

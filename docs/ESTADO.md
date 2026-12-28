@@ -413,3 +413,11 @@ Pendiente de autorización de integración y despliegue. La referencia de produc
 PostgreSQL 18.6 aislado, base nueva y migraciones completas. Pasaron 36 pruebas específicas y 522 en la suite. Sin cambios de modelos pendientes. Ensayo sobre instantánea reciente de solo lectura, con exclusión de metadatos internos pg_attver incompatibles con 18.6. Coincidieron recuentos y huellas de 44 tablas de control tras restaurar, migrar y revertir una simulación individual con el formulario de edición. Copia retirada. PITR y archivado comprobados en lectura. No se reclasificó ninguna ficha real.
 
 Continuar con el resultado de CI del SHA candidato, autorización de producción, copia del corte y secuencia de PLAN_LANZAMIENTO. La homologación individual va después del despliegue, con diagnóstico privado repetido y conciliación. Contraste documental parcial con edición 1.0, pendiente cotejar la edición 2.0.
+
+## 28 de diciembre de 2026 · Distribución automática en revisión local
+
+Base desplegada 5e0e921. El candidato de A-100 incorpora entrega al publicar, seguimiento regional y resolución local por Dirección. Sin despliegue. La migración aditiva presupuestos.0003_distribucion crea Entrega sin distribuir versiones antiguas.
+
+PostgreSQL 18.6 aislado. Pasaron 26 pruebas específicas y 536 en la suite completa. Migración desde cero y ensayo ficticio desde 0002 sin diferencias en seis tablas existentes de presupuestos, partidas, cuentas, movimientos, membresías y usuarios. Verificados reintentos, concurrencia, reversión ante fallo, versiones, aislamiento y conservación del libro. Django check y pip check correctos. Persisten security.W005 y W021 sobre HSTS en check --deploy y el aviso local de staticfiles. Chrome sin interfaz gráfica sobre páginas renderizadas por Django con datos ficticios a 390, 768 y 1366 px. Pruebas simuladas, sin dispositivos físicos.
+
+Revisados los tres manuales 2.1. Copias actualizadas y 15 capturas fuera del repositorio. Continuar con revisión del candidato, publicación autorizada en rama y CI remoto, luego seguir el plan de distribución. Mantener main y producción en 5e0e921 hasta autorizar un corte independiente.

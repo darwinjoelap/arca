@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import JsonResponse
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,7 +19,9 @@ from core.models import RegistroAuditoria
 
 from finanzas.models import Concepto
 
+from .entregas import completar, visibles
 from .forms import PresupuestoForm
+from .models import Entrega
 from .models import PartidaPresupuestaria, Presupuesto
 from .services import comparativo, estado_de_partida, conceptos_de_la_caja, meses_del_ejercicio
 
@@ -37,19 +39,49 @@ def _presupuesto(request, pk, *, bloquear=False):
 @requiere_permiso(VER)
 def lista(request):
     presupuestos = Presupuesto.objects.filter(organizacion=request.organizacion).select_related("caja", "ejercicio")
+    entregas = []
+    casa = request.organizacion
+    if casa.region_id and tiene_permiso(request, ADMINISTRAR):
+        entregas = visibles(casa.region_id).filter(organizacion=casa).exclude(estado=Entrega.Estado.SUPERADA)
     return render(request, "presupuestos/lista.html", {
+        "entregas": entregas, "direccion": request.membresia and request.membresia.es_dueno,
+        "cajas": casa.cajas.filter(activa=True) if entregas else [],
         "presupuestos": presupuestos, "puede_editar": tiene_permiso(request, ADMINISTRAR),
     })
 
 
 @requiere_permiso()
+@require_POST
+def recibir(request, pk):
+    try:
+        entrega = completar(request, pk)
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        if entrega.presupuesto_id:
+            return redirect("presupuestos:plan", pk=entrega.presupuesto_id)
+        messages.info(request, entrega.detalle)
+    return redirect("presupuestos:lista")
+
+
+@requiere_permiso()
 @transaction.atomic
 def crear(request):
+    if request.method == "POST" and request.organizacion.region_id:
+        from regiones.models import Region
+        get_object_or_404(Region.objects.select_for_update(), pk=request.organizacion.region_id, activa=True)
     form = PresupuestoForm(request.POST or None, organizacion=request.organizacion)
     if request.method == "POST" and form.is_valid():
         from organizaciones.models import Ejercicio
         get_object_or_404(Ejercicio.objects.select_for_update(), organizacion=request.organizacion,
                           pk=form.cleaned_data["ejercicio"].pk, cerrado=False)
+        ejercicio = form.cleaned_data["ejercicio"]
+        if request.organizacion.region_id and visibles(request.organizacion.region_id).filter(
+                organizacion=request.organizacion, estado=Entrega.Estado.PENDIENTE,
+                plantilla__desde=ejercicio.fecha_inicio, plantilla__hasta=ejercicio.fecha_fin,
+                plantilla__moneda=form.cleaned_data["moneda"]).exists():
+            messages.info(request, "Dirección debe completar primero la entrega regional en Presupuestos.")
+            return redirect("presupuestos:lista")
         presupuesto = form.save()
         from .planes import asignar
         asignar(presupuesto)

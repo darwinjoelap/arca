@@ -18,6 +18,7 @@ from regiones.models import Region, PartidaRegional
 from regiones.services import permisos
 from reportes.exportar import a_excel, a_pdf
 
+from .entregas import visibles
 from .models import Presupuesto, Plantilla
 from .planes import estructura, guardar_plantilla, meses, region_casas, transicion, vigente
 
@@ -79,19 +80,27 @@ def editor(request, pk, ctx, alcance):
     filas, reglas = estructura(p)
     fechas = meses(p)
     plan = p.propuesta if p.revision else vigente(p)
+    ctx["precargado"] = p.historial.filter(numero=p.revision, accion="distribuir").exists()
     if not region and not p.revision and not p.plantilla_id:
         ctx["aviso"] = "Para iniciar el plan use conceptos asociados por Dirección al catálogo regional."
     if set(plan) - filas.keys():
         ctx["aviso"] = "Hay conceptos del plan sin clasificación vigente. Revise las asociaciones antes de editar."
     campos = []
+    sugerencias = {}
+    if ctx["precargado"]:
+        incluidas = {v["partida"] for v in plan.values()}
+        for k, (_, r, regla) in sorted(filas.items(), key=lambda par: int(par[0])):
+            if regla.get("referencia") and r.pk not in incluidas:
+                sugerencias[k] = regla["referencia"]
+                incluidas.add(r.pk)
     for k, (c, r, regla) in filas.items():
         v = plan.get(k, {})
-        campos.append((k, c, r, regla, v, [(m, v.get("meses", {}).get(m, "")) for m in fechas]))
+        campos.append((k, c, r, regla, v, [(m, v.get("meses", {}).get(m, "")) for m in fechas], sugerencias.get(k, "")))
     campos.sort(key=lambda x: (x[3].get("orden", 1000000), x[1].nombre))
     permiso = "modificar_plan" if p.estado == "aprobado" else "aprobar_plan"
     ctx.update(p=p, campos=campos, reglas=reglas, plan=plan, totales=tabla_meses(plan, fechas),
                versiones=p.historial.select_related("actor"), editar=editable, revisor=revisor,
-               enviar=local_editable and request.membresia.es_dueno, aprobar=abierto and permiso in caps,
+               enviar=local_editable and request.membresia.es_dueno and not ctx["precargado"], aprobar=abierto and permiso in caps,
                modificar=abierto and not region and p.flujo == "aprobado",
                base="regiones/base.html" if region else "base.html")
     return render(request, "presupuestos/plan.html", ctx, status=400 if ctx.get("error") else 200)
@@ -113,6 +122,8 @@ def plantilla(request, region_id, pk=None):
             return redirect("plan_plantilla", region_id, nueva.pk)
         except ValidationError as e:
             ctx["error"] = " ".join(e.messages)
+    if t.publicada and "comparar" in ctx["caps"]:
+        ctx["entregas"] = visibles(region_id).filter(plantilla=t)
     filas = {a["id"]: a for a in t.lineas}
     catalogo = PartidaRegional.objects.filter(region=region, activa=True).order_by("tipo", "nombre")
     ctx.update(t=t, casas=region_casas(region), seleccion=list(t.casas.all()) if pk else [],
@@ -256,6 +267,14 @@ def panel(request, region_id):
         return HttpResponse(generar(rep, SimpleNamespace(nombre=region.nombre, rif="", telefono=""),
                                     request.user.username), content_type=mime,
                             headers={"Content-Disposition": f'attachment; filename="presupuestos.{ext}"'})
+    entregas = visibles(region.pk).filter(organizacion__in=casas, plantilla__moneda=moneda)
+    if q.get("ejercicio"):
+        entregas = entregas.filter(presupuesto__ejercicio__nombre=q["ejercicio"])
+    if q.get("estado"):
+        entregas = entregas.filter(presupuesto__etapa=q["estado"])
+    if filtro:
+        entregas = entregas.filter(plantilla__lineas__contains=[{"id": int(filtro)}])
+    ctx["entregas"] = entregas
     ctx.update(casas=region_casas(region), elegidas=q.getlist("casa"), ejercicios=ejercicios,
                estados=Presupuesto.Etapa.choices, partidas=partidas, moneda=moneda, filtros=q.urlencode(),
                resumen=resumen, filas=filas, columnas=columnas, faltan=faltan, alertas=alertas,

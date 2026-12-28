@@ -34,9 +34,6 @@ class PlanTests(LibroMixin, TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertContains(self.client.get(r.url, **HOST), "Anual")
         self.entrar("dir_a")
-        r = self.client.post(reverse("presupuestos:crear"), {
-            "caja": self.caja.pk, "ejercicio": self.ejercicio.pk, "moneda": "USD"})
-        self.assertEqual(r.status_code, 302)
         self.p = Presupuesto.objects.get()
         self.assertEqual(self.p.plantilla, Plantilla.objects.get())
         self.url = reverse("presupuestos:plan", args=[self.p.pk])
@@ -213,8 +210,12 @@ class PlanTests(LibroMixin, TestCase):
         self.assertEqual(self.client.post(url, dict(datos, casas=[self.org.pk]), **HOST).status_code, 302)
         for casa, caja, ejercicio in [(self.org, self.caja, self.ejercicio),
                                       (self.org_b, self.caja_b, self.ejercicio_b)]:
-            p = Presupuesto.objects.create(organizacion=casa, caja=caja, ejercicio=ejercicio, moneda="VES")
-            asignar(p)
+            if casa == self.org:
+                p = Presupuesto.objects.get(caja=caja, ejercicio=ejercicio)
+                self.assertEqual(p.moneda, "VES")
+            else:
+                p = Presupuesto.objects.create(organizacion=casa, caja=caja, ejercicio=ejercicio, moneda="VES")
+                asignar(p)
             self.assertEqual(bool(p.plantilla_id), casa == self.org)
 
     def test_invalidos_y_sin_duplicar_principal(self):

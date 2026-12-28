@@ -2,6 +2,7 @@
 {% block principal %}
 <a href="{% url 'plan_panel' region.pk %}">← Presupuestos</a>
 <h1 class="h3 my-3">{{ t.nombre|default:"Nueva plantilla" }} · v{{ t.version }}</h1>
+{% if not t.publicada %}<p class="text-muted">Al publicar, las casas vigentes seleccionadas recibirán un borrador o una entrega pendiente. Los presupuestos existentes se conservan.</p>{% endif %}
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ t.revision|unlocalize }}">
 {% if t.publicada %}
@@ -21,7 +22,7 @@
 <label class="col-6 col-md-2">Código<input class="form-control" name="codigo_{{ k }}" value="{{ a.codigo|default:k }}"></label>
 <label class="col-6 col-md-2">Código superior<input class="form-control" name="superior_{{ k }}" value="{{ a.superior }}"></label>
 <label class="col-6 col-md-2">Orden<input class="form-control" name="orden_{{ k }}" value="{{ a.orden|default_if_none:0 }}"></label>
-<label class="col-6 col-md-2">Referencia<input class="form-control" name="ref_{{ k }}" value="{{ a.referencia }}"></label>
+<label class="col-6 col-md-2">Referencia mensual<input class="form-control" name="ref_{{ k }}" value="{{ a.referencia }}"></label>
 <label class="col-md-4">Descripción<input class="form-control" name="desc_{{ k }}" value="{{ a.descripcion }}"></label></div>
 <label><input type="checkbox" name="ob_{{ k }}" {% if a.obligatoria %}checked{% endif %}> Obligatoria</label></div>
 {% endwith %}{% empty %}Publique primero las partidas regionales.{% endfor %}
@@ -31,5 +32,6 @@
 {% else %}<button class="btn btn-outline-dark" name="accion" value="guardar">Guardar borrador</button>
 <label>Contraseña para publicar<input class="form-control" type="password" name="clave_actual" autocomplete="current-password"></label>
 <button class="btn btn-dark" name="accion" value="publicar">Publicar</button>{% endif %}</div></form>
+{% include "presupuestos/_entregas.html" %}
 {% if t.pk %}{% for v in t.historial.all %}<p>{{ v.fecha }} · {{ v.actor }} · {{ v.accion }} · {{ v.motivo }}</p>{% endfor %}{% endif %}
 {% endblock %}
